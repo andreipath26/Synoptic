@@ -1,6 +1,9 @@
 import os
+import tempfile
 
-os.environ["SYNOPTIC_DATABASE"] = ":memory:"
+database_file = tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False)
+database_file.close()
+os.environ["SYNOPTIC_DATABASE"] = database_file.name
 
 from fastapi.testclient import TestClient
 
