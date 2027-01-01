@@ -75,6 +75,9 @@ def test_source_catalog_and_transparent_source_discovery_api() -> None:
         catalog = client.get("/api/source-catalog")
         assert catalog.status_code == 200
         assert catalog.json()["source_count"] >= 15
+        connectors = client.get("/api/connectors")
+        assert connectors.status_code == 200
+        assert {item["name"] for item in connectors.json()} >= {"gdacs", "usgs", "weather"}
         discovery = client.get("/api/discover/sources", params={"q": "earthquake", "limit": 10})
         assert discovery.status_code == 200
         body = discovery.json()
