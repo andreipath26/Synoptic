@@ -1,6 +1,6 @@
 {
-  "version": "2027-01-01",
-  "description": "Small, inspectable, replaceable public-source seed catalog. Publisher country is metadata, not a quality ranking.",
+  "version": "2027-01-01-expanded",
+  "description": "Global free-first public-source catalog. Publisher country is metadata, not a quality ranking; records are inspectable, replaceable, and filtered by user scope.",
   "sources": [
     {
       "id": "gdelt-global-events",
@@ -9,16 +9,32 @@
       "kind": "gdelt",
       "modality": "structured",
       "publisher_country": "United States",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world"],
-      "languages": ["mul"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "mul"
+      ],
       "source_category": "event-data",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "Global event export and event context from a public data project.",
-      "tags": ["events", "world", "news", "conflict", "disasters"],
-      "discovery_queries": ["global events", "world events", "international developments"]
+      "tags": [
+        "events",
+        "world",
+        "news",
+        "conflict",
+        "disasters"
+      ],
+      "discovery_queries": [
+        "global events",
+        "world events",
+        "international developments"
+      ]
     },
     {
       "id": "reliefweb-updates",
@@ -27,16 +43,31 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "International",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world"],
-      "languages": ["en"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
       "source_category": "humanitarian",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "Humanitarian situation reports, updates, and analysis.",
-      "tags": ["humanitarian", "disaster", "emergency", "relief"],
-      "discovery_queries": ["humanitarian situation", "disaster response", "relief updates"]
+      "tags": [
+        "humanitarian",
+        "disaster",
+        "emergency",
+        "relief"
+      ],
+      "discovery_queries": [
+        "humanitarian situation",
+        "disaster response",
+        "relief updates"
+      ]
     },
     {
       "id": "gdacs-alerts",
@@ -45,16 +76,32 @@
       "kind": "rss",
       "modality": "structured",
       "publisher_country": "International",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world"],
-      "languages": ["en"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
       "source_category": "disaster-data",
       "primary_source": true,
       "public_access": true,
       "requires_api_key": false,
       "description": "Public global disaster alerts and event information.",
-      "tags": ["earthquake", "flood", "cyclone", "volcano", "disaster"],
-      "discovery_queries": ["global disasters", "natural hazards", "emergency alerts"]
+      "tags": [
+        "earthquake",
+        "flood",
+        "cyclone",
+        "volcano",
+        "disaster"
+      ],
+      "discovery_queries": [
+        "global disasters",
+        "natural hazards",
+        "emergency alerts"
+      ]
     },
     {
       "id": "usgs-earthquakes",
@@ -63,16 +110,31 @@
       "kind": "atom",
       "modality": "structured",
       "publisher_country": "United States",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world"],
-      "languages": ["en"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
       "source_category": "disaster-data",
       "primary_source": true,
       "public_access": true,
       "requires_api_key": false,
       "description": "Official earthquake observations and alerts with global feeds.",
-      "tags": ["earthquake", "seismic", "hazard", "disaster"],
-      "discovery_queries": ["earthquakes", "seismic activity", "earthquake alerts"]
+      "tags": [
+        "earthquake",
+        "seismic",
+        "hazard",
+        "disaster"
+      ],
+      "discovery_queries": [
+        "earthquakes",
+        "seismic activity",
+        "earthquake alerts"
+      ]
     },
     {
       "id": "nasa-firms",
@@ -81,16 +143,32 @@
       "kind": "webpage",
       "modality": "structured",
       "publisher_country": "United States",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world"],
-      "languages": ["en"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
       "source_category": "environmental-data",
       "primary_source": true,
       "public_access": true,
       "requires_api_key": false,
       "description": "Global active fire and thermal anomaly information.",
-      "tags": ["fire", "wildfire", "thermal", "environment", "disaster"],
-      "discovery_queries": ["wildfires", "active fires", "fire monitoring"]
+      "tags": [
+        "fire",
+        "wildfire",
+        "thermal",
+        "environment",
+        "disaster"
+      ],
+      "discovery_queries": [
+        "wildfires",
+        "active fires",
+        "fire monitoring"
+      ]
     },
     {
       "id": "who-disease-outbreak-news",
@@ -99,16 +177,31 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "International",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world"],
-      "languages": ["en"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
       "source_category": "public-health",
       "primary_source": true,
       "public_access": true,
       "requires_api_key": false,
       "description": "Official public-health outbreak reports and updates.",
-      "tags": ["health", "disease", "outbreak", "epidemic"],
-      "discovery_queries": ["disease outbreak", "public health", "epidemic updates"]
+      "tags": [
+        "health",
+        "disease",
+        "outbreak",
+        "epidemic"
+      ],
+      "discovery_queries": [
+        "disease outbreak",
+        "public health",
+        "epidemic updates"
+      ]
     },
     {
       "id": "un-news-multilingual",
@@ -117,16 +210,36 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "International",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world"],
-      "languages": ["en", "ar", "es", "fr", "ru", "zh"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en",
+        "ar",
+        "es",
+        "fr",
+        "ru",
+        "zh"
+      ],
       "source_category": "international-news",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "International news with multilingual editions and global coverage.",
-      "tags": ["world", "international", "diplomacy", "humanitarian"],
-      "discovery_queries": ["world news", "international affairs", "united nations"]
+      "tags": [
+        "world",
+        "international",
+        "diplomacy",
+        "humanitarian"
+      ],
+      "discovery_queries": [
+        "world news",
+        "international affairs",
+        "united nations"
+      ]
     },
     {
       "id": "aljazeera-world",
@@ -135,16 +248,37 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "Qatar",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world", "middle east", "africa", "asia"],
-      "languages": ["en", "ar"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "middle east",
+        "africa",
+        "asia"
+      ],
+      "languages": [
+        "en",
+        "ar"
+      ],
       "source_category": "international-news",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "International reporting with English and Arabic coverage.",
-      "tags": ["world", "middle east", "africa", "asia", "video", "international"],
-      "discovery_queries": ["world news", "middle east news", "arabic international news"]
+      "tags": [
+        "world",
+        "middle east",
+        "africa",
+        "asia",
+        "video",
+        "international"
+      ],
+      "discovery_queries": [
+        "world news",
+        "middle east news",
+        "arabic international news"
+      ]
     },
     {
       "id": "dw-world",
@@ -153,16 +287,41 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "Germany",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world", "europe", "africa", "asia"],
-      "languages": ["en", "de", "ar", "es", "fr", "pt", "ru"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "europe",
+        "africa",
+        "asia"
+      ],
+      "languages": [
+        "en",
+        "de",
+        "ar",
+        "es",
+        "fr",
+        "pt",
+        "ru"
+      ],
       "source_category": "international-news",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "International broadcaster with multilingual reporting.",
-      "tags": ["world", "europe", "africa", "asia", "multilingual"],
-      "discovery_queries": ["world news", "europe news", "multilingual international news"]
+      "tags": [
+        "world",
+        "europe",
+        "africa",
+        "asia",
+        "multilingual"
+      ],
+      "discovery_queries": [
+        "world news",
+        "europe news",
+        "multilingual international news"
+      ]
     },
     {
       "id": "france24-world",
@@ -171,16 +330,38 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "France",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world", "europe", "africa", "middle east"],
-      "languages": ["en", "fr", "ar", "es"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "europe",
+        "africa",
+        "middle east"
+      ],
+      "languages": [
+        "en",
+        "fr",
+        "ar",
+        "es"
+      ],
       "source_category": "international-news",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "International reporting with several language editions.",
-      "tags": ["world", "europe", "africa", "middle east", "multilingual"],
-      "discovery_queries": ["world news", "francophone news", "africa news"]
+      "tags": [
+        "world",
+        "europe",
+        "africa",
+        "middle east",
+        "multilingual"
+      ],
+      "discovery_queries": [
+        "world news",
+        "francophone news",
+        "africa news"
+      ]
     },
     {
       "id": "nhk-world",
@@ -189,16 +370,34 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "Japan",
-      "coverage_countries": ["Japan"],
-      "coverage_regions": ["east asia", "asia"],
-      "languages": ["ja", "en"],
+      "coverage_countries": [
+        "Japan"
+      ],
+      "coverage_regions": [
+        "east asia",
+        "asia"
+      ],
+      "languages": [
+        "ja",
+        "en"
+      ],
       "source_category": "national-broadcaster",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "Japanese public broadcaster news source with regional context.",
-      "tags": ["Japan", "east asia", "asia", "technology", "earthquake"],
-      "discovery_queries": ["Japan news", "east Asia news", "Japanese news"]
+      "tags": [
+        "Japan",
+        "east asia",
+        "asia",
+        "technology",
+        "earthquake"
+      ],
+      "discovery_queries": [
+        "Japan news",
+        "east Asia news",
+        "Japanese news"
+      ]
     },
     {
       "id": "cna-asia",
@@ -207,16 +406,35 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "Singapore",
-      "coverage_countries": ["Singapore", "Malaysia", "Indonesia"],
-      "coverage_regions": ["southeast asia", "asia"],
-      "languages": ["en"],
+      "coverage_countries": [
+        "Singapore",
+        "Malaysia",
+        "Indonesia"
+      ],
+      "coverage_regions": [
+        "southeast asia",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
       "source_category": "regional-news",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "Regional reporting focused on Southeast Asia.",
-      "tags": ["asia", "southeast asia", "singapore", "malaysia", "indonesia"],
-      "discovery_queries": ["Southeast Asia news", "Singapore news", "ASEAN news"]
+      "tags": [
+        "asia",
+        "southeast asia",
+        "singapore",
+        "malaysia",
+        "indonesia"
+      ],
+      "discovery_queries": [
+        "Southeast Asia news",
+        "Singapore news",
+        "ASEAN news"
+      ]
     },
     {
       "id": "africanews",
@@ -225,16 +443,32 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "International",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["africa"],
-      "languages": ["en", "fr"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "africa"
+      ],
+      "languages": [
+        "en",
+        "fr"
+      ],
       "source_category": "regional-news",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "Pan-African news coverage in English and French.",
-      "tags": ["africa", "african", "francophone africa", "regional news"],
-      "discovery_queries": ["Africa news", "African news", "Sahel news"]
+      "tags": [
+        "africa",
+        "african",
+        "francophone africa",
+        "regional news"
+      ],
+      "discovery_queries": [
+        "Africa news",
+        "African news",
+        "Sahel news"
+      ]
     },
     {
       "id": "sabc-news",
@@ -243,16 +477,31 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "South Africa",
-      "coverage_countries": ["South Africa"],
-      "coverage_regions": ["southern africa", "africa"],
-      "languages": ["en"],
+      "coverage_countries": [
+        "South Africa"
+      ],
+      "coverage_regions": [
+        "southern africa",
+        "africa"
+      ],
+      "languages": [
+        "en"
+      ],
       "source_category": "national-broadcaster",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "South African public broadcaster news source.",
-      "tags": ["South Africa", "southern africa", "africa", "public broadcaster"],
-      "discovery_queries": ["South Africa news", "southern Africa news"]
+      "tags": [
+        "South Africa",
+        "southern africa",
+        "africa",
+        "public broadcaster"
+      ],
+      "discovery_queries": [
+        "South Africa news",
+        "southern Africa news"
+      ]
     },
     {
       "id": "trt-world",
@@ -261,16 +510,36 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "Türkiye",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["europe", "middle east", "asia"],
-      "languages": ["en", "tr", "ar"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "europe",
+        "middle east",
+        "asia"
+      ],
+      "languages": [
+        "en",
+        "tr",
+        "ar"
+      ],
       "source_category": "international-news",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "International broadcaster with reporting across Europe, the Middle East, and Asia.",
-      "tags": ["world", "turkey", "middle east", "europe", "asia"],
-      "discovery_queries": ["Turkey news", "middle east news", "world news"]
+      "tags": [
+        "world",
+        "turkey",
+        "middle east",
+        "europe",
+        "asia"
+      ],
+      "discovery_queries": [
+        "Turkey news",
+        "middle east news",
+        "world news"
+      ]
     },
     {
       "id": "the-hindu-india",
@@ -279,16 +548,31 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "India",
-      "coverage_countries": ["India"],
-      "coverage_regions": ["south asia", "asia"],
-      "languages": ["en"],
+      "coverage_countries": [
+        "India"
+      ],
+      "coverage_regions": [
+        "south asia",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
       "source_category": "national-news",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "Indian news source with national and regional coverage.",
-      "tags": ["India", "south asia", "asia", "national news"],
-      "discovery_queries": ["India news", "South Asia news"]
+      "tags": [
+        "India",
+        "south asia",
+        "asia",
+        "national news"
+      ],
+      "discovery_queries": [
+        "India news",
+        "South Asia news"
+      ]
     },
     {
       "id": "prensa-latina",
@@ -297,16 +581,36 @@
       "kind": "rss",
       "modality": "text",
       "publisher_country": "Cuba",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["latin america", "caribbean", "world"],
-      "languages": ["es", "en", "pt"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "latin america",
+        "caribbean",
+        "world"
+      ],
+      "languages": [
+        "es",
+        "en",
+        "pt"
+      ],
       "source_category": "international-news",
       "primary_source": false,
       "public_access": true,
       "requires_api_key": false,
       "description": "International news agency with Latin American and Caribbean coverage.",
-      "tags": ["latin america", "caribbean", "cuba", "spanish news", "world"],
-      "discovery_queries": ["Latin America news", "Caribbean news", "Spanish international news"]
+      "tags": [
+        "latin america",
+        "caribbean",
+        "cuba",
+        "spanish news",
+        "world"
+      ],
+      "discovery_queries": [
+        "Latin America news",
+        "Caribbean news",
+        "Spanish international news"
+      ]
     },
     {
       "id": "world-bank-data",
@@ -315,16 +619,1860 @@
       "kind": "webpage",
       "modality": "structured",
       "publisher_country": "International",
-      "coverage_countries": ["global"],
-      "coverage_regions": ["world"],
-      "languages": ["en", "ar", "es", "fr", "zh"],
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en",
+        "ar",
+        "es",
+        "fr",
+        "zh"
+      ],
       "source_category": "public-dataset",
       "primary_source": true,
       "public_access": true,
       "requires_api_key": false,
       "description": "Global development indicators and public datasets.",
-      "tags": ["economy", "development", "poverty", "data", "countries"],
-      "discovery_queries": ["global statistics", "development data", "country indicators"]
+      "tags": [
+        "economy",
+        "development",
+        "poverty",
+        "data",
+        "countries"
+      ],
+      "discovery_queries": [
+        "global statistics",
+        "development data",
+        "country indicators"
+      ]
+    },
+    {
+      "id": "guardian-world",
+      "name": "The Guardian World",
+      "url": "https://www.theguardian.com/world/rss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United Kingdom",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "europe",
+        "africa",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "international-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public international news source with regional or global coverage.",
+      "tags": [
+        "world",
+        "international",
+        "europe"
+      ],
+      "discovery_queries": [
+        "world",
+        "international",
+        "europe"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "npr-world",
+      "name": "NPR World",
+      "url": "https://feeds.npr.org/1004/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "north america"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "international-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public international news source with regional or global coverage.",
+      "tags": [
+        "world",
+        "international",
+        "americas"
+      ],
+      "discovery_queries": [
+        "world",
+        "international",
+        "americas"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "cbc-world",
+      "name": "CBC World",
+      "url": "https://www.cbc.ca/cmlink/rss-world",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Canada",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "north america"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "national-broadcaster",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public national broadcaster source with regional or global coverage.",
+      "tags": [
+        "Canada",
+        "world",
+        "north america"
+      ],
+      "discovery_queries": [
+        "Canada",
+        "world",
+        "north america"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "abc-australia-world",
+      "name": "ABC Australia World",
+      "url": "https://www.abc.net.au/news/feed/51120/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Australia",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "oceania",
+        "asia",
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "national-broadcaster",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public national broadcaster source with regional or global coverage.",
+      "tags": [
+        "Australia",
+        "oceania",
+        "asia"
+      ],
+      "discovery_queries": [
+        "Australia",
+        "oceania",
+        "asia"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "rnz-world",
+      "name": "RNZ World",
+      "url": "https://www.rnz.co.nz/rss/world.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "New Zealand",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "oceania",
+        "asia",
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "national-broadcaster",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public national broadcaster source with regional or global coverage.",
+      "tags": [
+        "New Zealand",
+        "Pacific",
+        "world"
+      ],
+      "discovery_queries": [
+        "New Zealand",
+        "Pacific",
+        "world"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "rfi-english",
+      "name": "RFI English",
+      "url": "https://www.rfi.fr/en/rss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "France",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "africa",
+        "europe"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "international-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public international news source with regional or global coverage.",
+      "tags": [
+        "francophone",
+        "africa",
+        "world"
+      ],
+      "discovery_queries": [
+        "francophone",
+        "africa",
+        "world"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "rfi-french",
+      "name": "RFI Français",
+      "url": "https://www.rfi.fr/fr/rss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "France",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "africa",
+        "europe"
+      ],
+      "languages": [
+        "fr"
+      ],
+      "source_category": "international-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public international news source with regional or global coverage.",
+      "tags": [
+        "francophone",
+        "africa",
+        "world"
+      ],
+      "discovery_queries": [
+        "francophone",
+        "africa",
+        "world"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "voa-world",
+      "name": "Voice of America World",
+      "url": "https://feeds.voanews.com/voanews/english/world",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "africa",
+        "asia",
+        "europe"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "international-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public international news source with regional or global coverage.",
+      "tags": [
+        "world",
+        "africa",
+        "asia"
+      ],
+      "discovery_queries": [
+        "world",
+        "africa",
+        "asia"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "arab-news",
+      "name": "Arab News",
+      "url": "https://www.arabnews.com/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Saudi Arabia",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "middle east",
+        "asia",
+        "world"
+      ],
+      "languages": [
+        "en",
+        "ar"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "middle east",
+        "arab world",
+        "world"
+      ],
+      "discovery_queries": [
+        "middle east",
+        "arab world",
+        "world"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "al-arabiya-english",
+      "name": "Al Arabiya English",
+      "url": "https://english.alarabiya.net/.mrss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Saudi Arabia",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "middle east",
+        "world"
+      ],
+      "languages": [
+        "en",
+        "ar"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "middle east",
+        "arab world"
+      ],
+      "discovery_queries": [
+        "middle east",
+        "arab world"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "middle-east-eye",
+      "name": "Middle East Eye",
+      "url": "https://www.middleeasteye.net/rss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United Kingdom",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "middle east",
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "middle east",
+        "palestine",
+        "world"
+      ],
+      "discovery_queries": [
+        "middle east",
+        "palestine",
+        "world"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "anadolu-world",
+      "name": "Anadolu Agency World",
+      "url": "https://www.aa.com.tr/en/rss/default?cat=world",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Türkiye",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "europe",
+        "middle east",
+        "asia"
+      ],
+      "languages": [
+        "en",
+        "tr",
+        "ar"
+      ],
+      "source_category": "international-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public international news source with regional or global coverage.",
+      "tags": [
+        "Turkey",
+        "world",
+        "middle east"
+      ],
+      "discovery_queries": [
+        "Turkey",
+        "world",
+        "middle east"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "euractiv",
+      "name": "Euractiv",
+      "url": "https://www.euractiv.com/feed/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Belgium",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "europe",
+        "world"
+      ],
+      "languages": [
+        "en",
+        "fr"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "europe",
+        "european union",
+        "policy"
+      ],
+      "discovery_queries": [
+        "europe",
+        "european union",
+        "policy"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "eu-commission-press",
+      "name": "European Commission Press",
+      "url": "https://ec.europa.eu/commission/presscorner/api/rss?language=en",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "europe",
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "official",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public official source with regional or global coverage.",
+      "tags": [
+        "european union",
+        "policy",
+        "official"
+      ],
+      "discovery_queries": [
+        "european union",
+        "policy",
+        "official"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "eu-council-press",
+      "name": "Council of the EU Press Releases",
+      "url": "https://www.consilium.europa.eu/en/press/press-releases/rss/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "europe",
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "official",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public official source with regional or global coverage.",
+      "tags": [
+        "european union",
+        "policy",
+        "official"
+      ],
+      "discovery_queries": [
+        "european union",
+        "policy",
+        "official"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "balkan-insight",
+      "name": "Balkan Insight",
+      "url": "https://balkaninsight.com/feed/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "balkans",
+        "europe"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "balkans",
+        "europe",
+        "investigations"
+      ],
+      "discovery_queries": [
+        "balkans",
+        "europe",
+        "investigations"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "kyiv-independent",
+      "name": "The Kyiv Independent",
+      "url": "https://kyivindependent.com/feed/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Ukraine",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "europe",
+        "eastern europe",
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "Ukraine",
+        "eastern europe",
+        "world"
+      ],
+      "discovery_queries": [
+        "Ukraine",
+        "eastern europe",
+        "world"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "moscow-times",
+      "name": "The Moscow Times",
+      "url": "https://www.themoscowtimes.com/rss/news",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Russia",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "eastern europe",
+        "europe",
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "Russia",
+        "eastern europe",
+        "world"
+      ],
+      "discovery_queries": [
+        "Russia",
+        "eastern europe",
+        "world"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "eurasianet",
+      "name": "Eurasianet",
+      "url": "https://eurasianet.org/feed",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "central asia",
+        "caucasus",
+        "europe"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "central asia",
+        "caucasus",
+        "europe"
+      ],
+      "discovery_queries": [
+        "central asia",
+        "caucasus",
+        "europe"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "times-of-india",
+      "name": "Times of India",
+      "url": "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "India",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "south asia",
+        "asia",
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "national-broadcaster",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public national broadcaster source with regional or global coverage.",
+      "tags": [
+        "India",
+        "south asia",
+        "asia"
+      ],
+      "discovery_queries": [
+        "India",
+        "south asia",
+        "asia"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "jakarta-post",
+      "name": "The Jakarta Post",
+      "url": "https://www.thejakartapost.com/rss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Indonesia",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "southeast asia",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "Indonesia",
+        "ASEAN",
+        "asia"
+      ],
+      "discovery_queries": [
+        "Indonesia",
+        "ASEAN",
+        "asia"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "the-star-malaysia",
+      "name": "The Star Malaysia",
+      "url": "https://www.thestar.com.my/rss/News",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Malaysia",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "southeast asia",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "Malaysia",
+        "ASEAN",
+        "asia"
+      ],
+      "discovery_queries": [
+        "Malaysia",
+        "ASEAN",
+        "asia"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "korea-herald",
+      "name": "The Korea Herald",
+      "url": "https://www.koreaherald.com/common/rss_xml.php?ct=102",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "South Korea",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "east asia",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "Korea",
+        "east asia",
+        "asia"
+      ],
+      "discovery_queries": [
+        "Korea",
+        "east asia",
+        "asia"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "chinadaily-world",
+      "name": "China Daily World",
+      "url": "https://www.chinadaily.com.cn/rss/world_rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "China",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "east asia",
+        "asia",
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "national-broadcaster",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public national broadcaster source with regional or global coverage.",
+      "tags": [
+        "China",
+        "east asia",
+        "world"
+      ],
+      "discovery_queries": [
+        "China",
+        "east asia",
+        "world"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "punch-nigeria",
+      "name": "Punch Nigeria",
+      "url": "https://punchng.com/feed/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Nigeria",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "west africa",
+        "africa"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "Nigeria",
+        "west africa",
+        "africa"
+      ],
+      "discovery_queries": [
+        "Nigeria",
+        "west africa",
+        "africa"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "premium-times-nigeria",
+      "name": "Premium Times Nigeria",
+      "url": "https://www.premiumtimesng.com/feed",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Nigeria",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "west africa",
+        "africa"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "Nigeria",
+        "west africa",
+        "investigations"
+      ],
+      "discovery_queries": [
+        "Nigeria",
+        "west africa",
+        "investigations"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "ghanaweb",
+      "name": "GhanaWeb",
+      "url": "https://www.ghanaweb.com/GhanaHomePage/rss/rss.php",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Ghana",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "west africa",
+        "africa"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "Ghana",
+        "west africa",
+        "africa"
+      ],
+      "discovery_queries": [
+        "Ghana",
+        "west africa",
+        "africa"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "daily-maverick",
+      "name": "Daily Maverick",
+      "url": "https://www.dailymaverick.co.za/feed/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "South Africa",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "southern africa",
+        "africa"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "South Africa",
+        "southern africa",
+        "africa"
+      ],
+      "discovery_queries": [
+        "South Africa",
+        "southern africa",
+        "africa"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "news24",
+      "name": "News24",
+      "url": "https://www.news24.com/rss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "South Africa",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "southern africa",
+        "africa"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "South Africa",
+        "southern africa",
+        "africa"
+      ],
+      "discovery_queries": [
+        "South Africa",
+        "southern africa",
+        "africa"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "east-african",
+      "name": "The EastAfrican",
+      "url": "https://www.theeastafrican.co.ke/tea/rss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "Kenya",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "east africa",
+        "africa"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "regional-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public regional news source with regional or global coverage.",
+      "tags": [
+        "Kenya",
+        "east africa",
+        "africa"
+      ],
+      "discovery_queries": [
+        "Kenya",
+        "east africa",
+        "africa"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "nasa-breaking-news",
+      "name": "NASA Breaking News",
+      "url": "https://www.nasa.gov/rss/dyn/breaking_news.rss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "space"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "science",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public science source with regional or global coverage.",
+      "tags": [
+        "NASA",
+        "space",
+        "science"
+      ],
+      "discovery_queries": [
+        "NASA",
+        "space",
+        "science"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "noaa-news",
+      "name": "NOAA News",
+      "url": "https://www.noaa.gov/news-release/feed",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "north america"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "environmental-data",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public environmental data source with regional or global coverage.",
+      "tags": [
+        "NOAA",
+        "weather",
+        "climate"
+      ],
+      "discovery_queries": [
+        "NOAA",
+        "weather",
+        "climate"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "esa-news",
+      "name": "European Space Agency News",
+      "url": "https://www.esa.int/rssfeed/Our_Activities",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "europe",
+        "space",
+        "global"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "science",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public science source with regional or global coverage.",
+      "tags": [
+        "ESA",
+        "space",
+        "science"
+      ],
+      "discovery_queries": [
+        "ESA",
+        "space",
+        "science"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "ecdc-news",
+      "name": "European Centre for Disease Prevention and Control",
+      "url": "https://www.ecdc.europa.eu/en/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "europe",
+        "global"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "public-health",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public public health source with regional or global coverage.",
+      "tags": [
+        "health",
+        "disease",
+        "europe"
+      ],
+      "discovery_queries": [
+        "health",
+        "disease",
+        "europe"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "fao-news",
+      "name": "FAO News",
+      "url": "https://www.fao.org/feeds/fao-news/en",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "africa",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "food-security",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public food security source with regional or global coverage.",
+      "tags": [
+        "food",
+        "agriculture",
+        "hunger"
+      ],
+      "discovery_queries": [
+        "food",
+        "agriculture",
+        "hunger"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "wfp-news",
+      "name": "World Food Programme",
+      "url": "https://www.wfp.org/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "africa",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "humanitarian",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public humanitarian source with regional or global coverage.",
+      "tags": [
+        "food",
+        "humanitarian",
+        "relief"
+      ],
+      "discovery_queries": [
+        "food",
+        "humanitarian",
+        "relief"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "unicef-press",
+      "name": "UNICEF Press Releases",
+      "url": "https://www.unicef.org/press-releases/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "africa",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "humanitarian",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public humanitarian source with regional or global coverage.",
+      "tags": [
+        "children",
+        "humanitarian",
+        "health"
+      ],
+      "discovery_queries": [
+        "children",
+        "humanitarian",
+        "health"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "unhcr-news",
+      "name": "UNHCR News",
+      "url": "https://www.unhcr.org/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "africa",
+        "asia",
+        "europe"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "humanitarian",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public humanitarian source with regional or global coverage.",
+      "tags": [
+        "refugees",
+        "displacement",
+        "humanitarian"
+      ],
+      "discovery_queries": [
+        "refugees",
+        "displacement",
+        "humanitarian"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "iaea-news",
+      "name": "IAEA News",
+      "url": "https://www.iaea.org/feeds/news",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "europe"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "official",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public official source with regional or global coverage.",
+      "tags": [
+        "nuclear",
+        "energy",
+        "international"
+      ],
+      "discovery_queries": [
+        "nuclear",
+        "energy",
+        "international"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "oecd-news",
+      "name": "OECD News",
+      "url": "https://www.oecd.org/newsroom/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "europe"
+      ],
+      "languages": [
+        "en",
+        "fr"
+      ],
+      "source_category": "official",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public official source with regional or global coverage.",
+      "tags": [
+        "economy",
+        "policy",
+        "development"
+      ],
+      "discovery_queries": [
+        "economy",
+        "policy",
+        "development"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "imf-news",
+      "name": "IMF News",
+      "url": "https://www.imf.org/en/News/RSS",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "economy"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "official",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public official source with regional or global coverage.",
+      "tags": [
+        "economy",
+        "finance",
+        "development"
+      ],
+      "discovery_queries": [
+        "economy",
+        "finance",
+        "development"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "github-blog",
+      "name": "GitHub Blog",
+      "url": "https://github.blog/feed/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "technology"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "technology",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public technology source with regional or global coverage.",
+      "tags": [
+        "software",
+        "github",
+        "technology"
+      ],
+      "discovery_queries": [
+        "software",
+        "github",
+        "technology"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "github-changelog",
+      "name": "GitHub Changelog",
+      "url": "https://github.blog/changelog/feed/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "technology"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "technology",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public technology source with regional or global coverage.",
+      "tags": [
+        "software",
+        "github",
+        "releases"
+      ],
+      "discovery_queries": [
+        "software",
+        "github",
+        "releases"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "mozilla-blog",
+      "name": "Mozilla Blog",
+      "url": "https://blog.mozilla.org/feed/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "technology"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "technology",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public technology source with regional or global coverage.",
+      "tags": [
+        "mozilla",
+        "privacy",
+        "technology"
+      ],
+      "discovery_queries": [
+        "mozilla",
+        "privacy",
+        "technology"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "ubuntu-blog",
+      "name": "Ubuntu Blog",
+      "url": "https://ubuntu.com/blog/feed",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "technology"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "technology",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public technology source with regional or global coverage.",
+      "tags": [
+        "linux",
+        "ubuntu",
+        "open source"
+      ],
+      "discovery_queries": [
+        "linux",
+        "ubuntu",
+        "open source"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "python-blog",
+      "name": "Python Insider",
+      "url": "https://blog.python.org/feeds/posts/default",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "technology"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "technology",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public technology source with regional or global coverage.",
+      "tags": [
+        "python",
+        "software",
+        "open source"
+      ],
+      "discovery_queries": [
+        "python",
+        "software",
+        "open source"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "nist-news",
+      "name": "NIST News",
+      "url": "https://www.nist.gov/news-events/news/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "technology"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "research",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public research source with regional or global coverage.",
+      "tags": [
+        "standards",
+        "cybersecurity",
+        "science"
+      ],
+      "discovery_queries": [
+        "standards",
+        "cybersecurity",
+        "science"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "cisa-advisories",
+      "name": "CISA Cybersecurity Advisories",
+      "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+      "kind": "atom",
+      "modality": "text",
+      "publisher_country": "United States",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global",
+        "north america"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "cybersecurity",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public cybersecurity source with regional or global coverage.",
+      "tags": [
+        "cybersecurity",
+        "vulnerability",
+        "advisory"
+      ],
+      "discovery_queries": [
+        "cybersecurity",
+        "vulnerability",
+        "advisory"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "cert-eu-advisories",
+      "name": "CERT-EU Advisories",
+      "url": "https://cert.europa.eu/publications/security-advisories/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "europe",
+        "global"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "cybersecurity",
+      "primary_source": true,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public cybersecurity source with regional or global coverage.",
+      "tags": [
+        "cybersecurity",
+        "europe",
+        "advisory"
+      ],
+      "discovery_queries": [
+        "cybersecurity",
+        "europe",
+        "advisory"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "arxiv-ai",
+      "name": "arXiv Artificial Intelligence",
+      "url": "https://export.arxiv.org/rss/cs.AI",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "research",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public research source with regional or global coverage.",
+      "tags": [
+        "research",
+        "artificial intelligence",
+        "papers"
+      ],
+      "discovery_queries": [
+        "research",
+        "artificial intelligence",
+        "papers"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "arxiv-cs",
+      "name": "arXiv Computer Science",
+      "url": "https://export.arxiv.org/rss/cs",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "research",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public research source with regional or global coverage.",
+      "tags": [
+        "research",
+        "computer science",
+        "papers"
+      ],
+      "discovery_queries": [
+        "research",
+        "computer science",
+        "papers"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "nature-news",
+      "name": "Nature News",
+      "url": "https://www.nature.com/nature.rss",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "research",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public research source with regional or global coverage.",
+      "tags": [
+        "science",
+        "research",
+        "nature"
+      ],
+      "discovery_queries": [
+        "science",
+        "research",
+        "nature"
+      ],
+      "default_enabled": false
+    },
+    {
+      "id": "openstreetmap-blog",
+      "name": "OpenStreetMap Blog",
+      "url": "https://blog.openstreetmap.org/feed/",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "global"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "technology",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "Public technology source with regional or global coverage.",
+      "tags": [
+        "maps",
+        "open data",
+        "geography"
+      ],
+      "discovery_queries": [
+        "maps",
+        "open data",
+        "geography"
+      ],
+      "default_enabled": false
     }
   ]
 }
