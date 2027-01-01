@@ -772,3 +772,5 @@ The goal is a durable, inspectable, free-first information system—not a demo f
 - [WHISTLEBLOWING.md](WHISTLEBLOWING.md) — secure whistleblowing and tip-line mode.
 
 - [PLATFORM_COMPLETION_SPEC.md](PLATFORM_COMPLETION_SPEC.md) — universal search, multilingual support, geospatial and time-series analysis, APIs, mobile capture, governance, observability, recovery, accessibility, abuse prevention, packaging, and completion order.
+
+- [OSINT_CAPABILITIES.md](OSINT_CAPABILITIES.md) — public-source collection, entity research, infrastructure OSINT, geospatial and media analysis, verification, timelines, and OSINT case management.
