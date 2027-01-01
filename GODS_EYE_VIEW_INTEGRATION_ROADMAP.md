@@ -1248,3 +1248,361 @@ Forecasting becomes a core vertical after the evidence/event foundation:
 8. forecasting dashboards, reports, and MCP tools.
 
 Forecasting must remain separate from operational decision authority. Synoptic provides evidence-backed estimates and transparent uncertainty; users remain responsible for decisions.
+
+
+## Complete capability-inventory expansion
+
+The shared capability assessment establishes that Synoptic is not merely a monitoring, conflict, map, or forecasting application. It is a local-first, free-first, general-purpose information, research, field-coordination, incident, and evidence system.
+
+Its five workflow modes are first-class:
+
+| Mode | Purpose |
+|---|---|
+| Follow | Continuous monitoring, rules, alerts, snapshots, and explainability |
+| Research | Questions, hypotheses, claims, evidence, comparisons, and cited reports |
+| Incident | Chronology, status history, conflicting accounts, and situation reports |
+| Field | Offline assignments, check-ins, voice, low bandwidth, and queued synchronisation |
+| Idea | Concepts, assumptions, arguments, revision tracking, and conversion into research or follows |
+
+All modes share the same workspaces, sources, observations, evidence, entities, locations, timelines, claims, tasks, alerts, reports, and provenance.
+
+### Complete source coverage
+
+The source architecture must support:
+
+- RSS, Atom, websites, sitemaps, JSON, CAP, tables, and public APIs;
+- video, audio, captions, transcripts, keyframes, OCR, and timestamped evidence;
+- PDFs, Office files, archives, spreadsheets, and fine-grained document locators;
+- images, OCR regions, metadata, and image provenance;
+- GitHub, GitLab, Gitea, Forgejo, commits, issues, and repositories;
+- social and federated sources;
+- scientific, government, health, hazard, humanitarian, and open-data sources;
+- webhooks and live streams;
+- local files, notes, and imported workspace material.
+
+Automatic source discovery must parse the user’s intent, search registries/catalogues, rank sources by relevance, diversity, health, cost, licence, and coverage, and propose a source set before collection.
+
+### Complete shared data model
+
+The roadmap must include these core records:
+
+~~~text
+Source
+Connector
+FetchJob
+RawObservation
+ObservationVersion
+NormalisedItem
+EvidenceFragment
+Publisher
+SourceFamily
+Entity
+Location
+Event
+Claim
+Hypothesis
+Relationship
+TimelineEvent
+ResearchProject
+ResearchQuestion
+Incident
+FieldAssignment
+Idea
+Forecast
+Alert
+Task
+Report
+MapLayer
+MapArtifact
+AuditEvent
+~~~
+
+Every result must preserve:
+
+- original source and URL/local reference;
+- exact page, paragraph, character, byte, sheet, row, timestamp, frame, or image-region locator;
+- publication, observation, and collection timestamps;
+- content hash and version;
+- source-family and syndication lineage;
+- extraction and transformation history;
+- geographic interpretation;
+- evidence status;
+- contradictions;
+- model/provider metadata;
+- user annotations;
+- corrections and supersession.
+
+### Evidence and provenance risk
+
+The evidence-locator and provenance system is a top-level architecture risk. It must be implemented before reports, forecasts, maps, and model features are built.
+
+No report, alert, map, forecast, or conclusion may exist without a traceable path back to the exact observations used to create it.
+
+### Multi-domain research
+
+Synoptic must combine, where enabled:
+
+- news and public reporting;
+- conflict and protest signals;
+- cyber and technical intelligence;
+- infrastructure;
+- aviation and maritime;
+- weather and disasters;
+- health and disease;
+- humanitarian displacement;
+- energy and markets;
+- transport and logistics;
+- public records;
+- field submissions;
+- repositories and technical sources.
+
+Each domain publishes into the same normalized observation, evidence, event, and provenance model. Independent sources must be collected independently; source success, staleness, partial coverage, and failure must all be preserved.
+
+## Operational and humanitarian capability
+
+Synoptic must support public-interest situational awareness without becoming a tactical targeting, weapons, intrusion, or covert surveillance system.
+
+### Field mode
+
+Field mode requires:
+
+- offline assignments;
+- durable local queues;
+- resumable and conflict-aware synchronisation;
+- check-ins;
+- low-bandwidth updates;
+- multilingual and high-contrast interfaces;
+- voice entry;
+- local evidence capture;
+- image/audio/document attachments;
+- location and time metadata;
+- read-only emergency mode;
+- honest capability degradation.
+
+### Humanitarian and disaster coordination
+
+Add:
+
+- affected-population records;
+- evacuation flows;
+- shelter and site profiles;
+- resource and relief inventories;
+- service monitoring;
+- distribution tracking;
+- field validation;
+- partner coordination;
+- disaster and hazard layers;
+- route/access disruption;
+- humanitarian situation reports;
+- change alerts;
+- offline field packs.
+
+Synoptic should learn from systems such as Zite Manager, OCHA coordination dashboards, Qlik relief views, IFRC situational-awareness work, and emergency-management platforms, while remaining general-purpose and inspectable.
+
+### Secure tip-line mode
+
+Secure submissions must be an isolated service boundary supporting:
+
+- anonymous, confidential, and identified submission modes;
+- encryption;
+- minimal metadata;
+- separate reviewer access;
+- submission integrity;
+- retention and deletion policies;
+- isolated storage;
+- multilingual intake;
+- controlled evidence transfer into a research workspace;
+- explicit identity separation;
+- audit without exposing whistleblower identity.
+
+Tip-line data must not be treated as an ordinary public source or exposed through normal workspace search without authorization.
+
+## Interoperability and competitive lessons
+
+### Local OSINT investigation
+
+Study Azimut-style capabilities:
+
+- folder-based cases;
+- timelines;
+- graph views;
+- SHA-256 media integrity;
+- geolocation proof;
+- report export;
+- local/manual investigation.
+
+Synoptic must add automatic monitoring, multi-source collection, Follow, Incident, Field, Idea, and Forecast modes.
+
+### Deterministic change monitoring
+
+Study UnlimitedPipe-style capabilities:
+
+- composable source pipelines;
+- field-level change detection;
+- local execution;
+- machine-readable output;
+- event-level provenance;
+- no-account operation.
+
+Expose these capabilities through Synoptic’s CLI, API, and workflow engine.
+
+### Intelligence analysis
+
+Study Kaseware-style capabilities:
+
+- case management;
+- link analysis;
+- geospatial search;
+- evidence management;
+- on-premises and air-gapped deployment.
+
+Synoptic must remain free-first, general-purpose, and user-controlled.
+
+### Threat intelligence
+
+Support interoperability with MISP and OpenCTI where useful:
+
+- structured indicators;
+- observables;
+- STIX/TAXII-compatible exchange where appropriate;
+- confidence;
+- marking definitions;
+- source references;
+- relationships;
+- sharing restrictions.
+
+Threat intelligence remains one domain inside Synoptic, not the entire product identity.
+
+### Whistleblowing
+
+Study GlobaLeaks-style boundaries for anonymous submissions, encryption, multilingual intake, reviewer separation, and retention control.
+
+### Common operational picture patterns
+
+Study high-level defensive patterns from TAK, NATO OMNI, MAINSAIL/SINBAD, Fortion-style intelligence systems, and emergency-response networks:
+
+- shared map state;
+- multi-source fusion;
+- secure collaboration;
+- identity and permission boundaries;
+- edge/offline operation;
+- resilient synchronization;
+- source freshness;
+- common operational picture concepts.
+
+Explicit exclusions:
+
+- weapons targeting;
+- tactical engagement;
+- offensive military workflows;
+- intrusion operations;
+- covert surveillance;
+- autonomous operational decisions.
+
+## Revised platform architecture
+
+~~~text
+registered sources
+      ↓
+source discovery and policy
+      ↓
+raw observations
+      ↓
+versioned evidence
+      ↓
+entities, locations, events, and relationships
+      ↓
+source-family grouping and verification
+      ↓
+shared workflow layer
+      ├─ Follow
+      ├─ Research
+      ├─ Incident
+      ├─ Field
+      ├─ Idea
+      └─ Forecast
+      ↓
+maps, alerts, reports, API, MCP, CLI, voice, and offline clients
+      ↓
+optional bounded model assistance
+~~~
+
+The model remains downstream of evidence. It cannot be the source of truth, security boundary, authority for verification, or requirement for basic operation.
+
+## Three critical engineering risks
+
+### 1. Provenance complexity
+
+Every observation, claim, map, alert, forecast, and report must be traceable to exact source material.
+
+### 2. Free-first guarantee
+
+The platform must be continuously tested with:
+
+- paid providers disabled;
+- remote models disabled;
+- major sources unavailable;
+- slow or intermittent networks;
+- offline mode;
+- local files only;
+- limited memory and CPU.
+
+### 3. Interaction integrity
+
+Every visible control, dashboard panel, voice command, alert, and workflow action must connect to a real service and expose honest:
+
+- empty;
+- loading;
+- stale;
+- partial;
+- failed;
+- unavailable;
+- degraded;
+- successful
+
+states.
+
+The product must not use attractive mock controls to hide incomplete functionality.
+
+## Revised implementation order
+
+1. Provenance and evidence locators.
+2. Source registry, discovery, connector contracts, licensing, health, and resilient ingestion.
+3. Versioned observations, publishers, source families, and raw payload storage.
+4. Entities, locations, events, claims, relationships, and timelines.
+5. Deduplication, source independence, verification, contradictions, and reconciliation.
+6. Follow, Research, Incident, Field, and Idea workflow foundations.
+7. Geospatial layers, route awareness, geofences, and historical replay.
+8. Deterministic alerts, automation, and delivery audit.
+9. Offline/field synchronization and low-bandwidth operation.
+10. Secure tip-line isolation and controlled evidence transfer.
+11. Interoperability with MISP/OpenCTI and public-interest data systems.
+12. Forecast objects, deterministic indicators, backtesting, and calibration.
+13. REST, MCP, CLI, voice, collaboration, and deployment profiles.
+14. Optional constrained model layer.
+15. Security, licensing, accessibility, backup, recovery, resource, and release qualification.
+
+## Completion definition for the expanded platform
+
+Synoptic is complete when a user can:
+
+- define any subject, location, incident, question, idea, or forecast;
+- discover and combine diverse global sources;
+- collect text, media, documents, APIs, repositories, field submissions, and live streams;
+- inspect the exact evidence behind every result;
+- distinguish independent corroboration from syndicated repetition;
+- track entities, locations, events, claims, contradictions, and timelines;
+- monitor a subject continuously;
+- conduct a structured research project;
+- manage an incident;
+- operate in the field while offline;
+- coordinate humanitarian information and resources;
+- submit or receive protected tips;
+- create geospatial views and route-aware analysis;
+- issue deterministic alerts;
+- generate and calibrate forecasts;
+- work through REST, CLI, MCP, voice, and the web interface;
+- export and restore the complete workspace;
+- operate without paid providers, hosted control planes, or remote models.
+
+Synoptic must remain a public-interest research and coordination platform, not a tactical targeting system, not an intrusion framework, not a black-box AI engine, and not a safety guarantee.
