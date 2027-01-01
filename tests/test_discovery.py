@@ -66,6 +66,16 @@ def test_language_and_region_filters_are_explicit() -> None:
     )
 
 
+def test_source_family_and_data_role_filters_are_explicit() -> None:
+    result = discover_sources(families=["research"], roles=["dataset"], limit=20).to_dict()
+
+    assert result["filters"]["families"] == ["research"]
+    assert result["filters"]["roles"] == ["dataset"]
+    assert result["candidates"]
+    assert all(candidate["source"]["source_family"] == "research" for candidate in result["candidates"])
+    assert all(candidate["source"]["data_role"] == "dataset" for candidate in result["candidates"])
+
+
 def test_catalog_can_be_replaced_without_changing_discovery_code(tmp_path) -> None:
     catalog_path = tmp_path / "catalog.json"
     catalog_path.write_text(
