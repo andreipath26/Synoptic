@@ -33,6 +33,8 @@ from app.services.connectors import collect_source
 from app.services.discovery import catalog_metadata, discover_sources as discover_catalog_sources
 from app.services.reliability import RetryPolicy, run_with_retries
 from app.services.public_data import connector_specs
+from app.services.searxng import search as search_searxng
+from app.services.wikidata import search as search_wikidata
 from app.services.matching import match_topics, normalise_topics
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
@@ -284,6 +286,31 @@ def discover_source_candidates(
         modalities=modality,
         limit=limit,
     ).to_dict()
+
+
+@app.get("/api/discover/web")
+def discover_web(
+    q: str = Query(min_length=1, max_length=500),
+    base_url: str = Query(min_length=8, max_length=2048),
+    language: str | None = None,
+    category: list[str] = Query(default=[]),
+    page: int = Query(1, ge=1, le=100),
+) -> dict:
+    result = search_searxng(q, base_url=base_url, language=language, categories=category, page=page)
+    return {
+        "query": result.query, "endpoint": result.endpoint, "format": result.format,
+        "page": result.page, "language": result.language, "categories": list(result.categories),
+        "items": [item.__dict__ for item in result.items], "raw_payload": result.raw_payload,
+    }
+
+
+@app.get("/api/entities/wikidata")
+def wikidata_entities(
+    q: str = Query(min_length=1, max_length=200),
+    language: str = Query("en", min_length=2, max_length=12),
+    limit: int = Query(20, ge=1, le=100),
+) -> list[dict]:
+    return [entity.to_dict() for entity in search_wikidata(q, language=language, limit=limit)]
 
 
 @app.get("/api/workspaces/{workspace_id}/sources/health")
