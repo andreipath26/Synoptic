@@ -99,6 +99,20 @@ def test_retry_policy_retries_transient_connector_failure() -> None:
     assert len(attempts) == 2
 
 
+def test_optional_search_and_entity_routes_are_wired(monkeypatch) -> None:
+    with TestClient(app) as client:
+        monkeypatch.setattr("app.main.search_searxng", lambda *args, **kwargs: type("R", (), {
+            "query": "test", "endpoint": "https://search.example/search", "format": "json",
+            "page": 1, "language": None, "categories": (), "raw_payload": "{}", "items": [],
+        })())
+        web = client.get("/api/discover/web", params={"q": "test", "base_url": "https://search.example"})
+        assert web.status_code == 200
+        monkeypatch.setattr("app.main.search_wikidata", lambda *args, **kwargs: [])
+        entities = client.get("/api/entities/wikidata", params={"q": "test"})
+        assert entities.status_code == 200
+        assert entities.json() == []
+
+
 def test_source_update_and_opml_export() -> None:
     with TestClient(app) as client:
         workspace = client.post("/api/workspaces", json={"name": "Research"})
