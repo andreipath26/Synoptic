@@ -129,9 +129,18 @@ def test_search_evidence_research_packet_and_command_api() -> None:
             json={"item_id": item_id, "quote": "Official flood warning", "locator": "paragraph 1"},
         )
         assert evidence.status_code == 201
+        other_item_id = execute(
+            "INSERT INTO items(workspace_id, source_id, title, url, summary, content_hash) VALUES (?, ?, ?, ?, ?, ?)",
+            (workspace_id, source["id"], "Unrelated item", "https://example.com/other", "Unrelated", "hash-other"),
+        )
+        execute(
+            "INSERT INTO evidence_fragments(workspace_id, item_id, quote, locator) VALUES (?, ?, ?, ?)",
+            (workspace_id, other_item_id, "Should not enter the flood packet", "paragraph 1"),
+        )
         packet = client.get(f"/api/workspaces/{workspace_id}/research/packet", params={"q": "flood"})
         assert packet.status_code == 200
         assert packet.json()["model_input_policy"].startswith("Only")
+        assert len(packet.json()["evidence"]) == 1
         command = client.post(f"/api/workspaces/{workspace_id}/commands", json={"text": "search for flood"})
         assert command.status_code == 200
         assert command.json()["command"] == "search"
