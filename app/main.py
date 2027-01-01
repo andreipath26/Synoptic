@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Query, UploadFile, File
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.db import connect, execute, init_db, rows
@@ -11,6 +11,7 @@ from app.schemas import (
     Item,
     Source,
     SourceCreate,
+    SourceUpdate,
     Workspace,
     WorkspaceCreate,
 )
@@ -41,7 +42,11 @@ def _workspace(row) -> Workspace:
 
 
 def _source(row) -> Source:
-    return Source(**dict(row))
+    value = dict(row)
+    value.setdefault("etag", None)
+    value.setdefault("last_modified", None)
+    value.setdefault("next_attempt_at", None)
+    return Source(**value)
 
 
 def _item(row) -> Item:
@@ -94,6 +99,41 @@ def add_source(workspace_id: int, payload: SourceCreate) -> Source:
     return _source(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0])
 
 
+@app.patch("/api/workspaces/{workspace_id}/sources/{source_id}", response_model=Source)
+def update_source(workspace_id: int, source_id: int, payload: SourceUpdate) -> Source:
+    source_rows = rows(
+        "SELECT * FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id)
+    )
+    if not source_rows:
+        raise HTTPException(404, "Source not found")
+    changes = payload.model_dump(exclude_none=True)
+    if not changes:
+        return _source(source_rows[0])
+    values = []
+    assignments = []
+    for key, value in changes.items():
+        assignments.append(f"{key} = ?")
+        values.append(str(value) if key == "url" else value)
+    values.extend([source_id, workspace_id])
+    try:
+        execute(
+            f"UPDATE sources SET {', '.join(assignments)} WHERE id = ? AND workspace_id = ?",
+            tuple(values),
+        )
+    except Exception as exc:
+        if "UNIQUE constraint" in str(exc):
+            raise HTTPException(409, "This source is already in the workspace") from exc
+        raise
+    return _source(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0])
+
+
+@app.delete("/api/workspaces/{workspace_id}/sources/{source_id}", status_code=204)
+def delete_source(workspace_id: int, source_id: int) -> None:
+    if not rows("SELECT id FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id)):
+        raise HTTPException(404, "Source not found")
+    execute("DELETE FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id))
+
+
 @app.get("/api/workspaces/{workspace_id}/sources", response_model=list[Source])
 def list_sources(workspace_id: int) -> list[Source]:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
@@ -140,7 +180,16 @@ def ingest_workspace(workspace_id: int) -> IngestionResult:
             if source["kind"] == "webpage":
                 source_items = [fetch_webpage(source["url"])]
             else:
-                source_items = fetch_feed(source["url"])
+                feed_response = fetch_feed(
+                    source["url"],
+                    etag=source["etag"],
+                    last_modified=source["last_modified"],
+                )
+                source_items = feed_response.items
+                execute(
+                    "UPDATE sources SET etag = ?, last_modified = ? WHERE id = ?",
+                    (feed_response.etag, feed_response.last_modified, source["id"]),
+                )
             fetched += len(source_items)
 
             with connect() as db:
@@ -262,6 +311,55 @@ def export_workspace(workspace_id: int) -> JSONResponse:
             (workspace_id,),
         )],
     })
+
+
+@app.get("/api/workspaces/{workspace_id}/sources.opml")
+def export_opml(workspace_id: int) -> Response:
+    workspace_rows = rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))
+    if not workspace_rows:
+        raise HTTPException(404, "Workspace not found")
+    sources = rows("SELECT * FROM sources WHERE workspace_id = ? ORDER BY name", (workspace_id,))
+    outlines = "\n".join(
+        f'    <outline text="{_xml_escape(source["name"])}" title="{_xml_escape(source["name"])}" type="rss" xmlUrl="{_xml_escape(source["url"])}" />'
+        for source in sources
+    )
+    body = f'''<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0"><head><title>{_xml_escape(workspace_rows[0]["name"])}</title></head><body>
+{outlines}
+</body></opml>'''
+    return Response(content=body, media_type="text/xml", headers={"Content-Disposition": "attachment; filename=synoptic-sources.opml"})
+
+
+@app.post("/api/workspaces/{workspace_id}/sources/import-opml")
+async def import_opml(workspace_id: int, file: UploadFile = File(...)) -> dict:
+    import xml.etree.ElementTree as ET
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    try:
+        root = ET.fromstring(await file.read())
+    except ET.ParseError as exc:
+        raise HTTPException(400, "Invalid OPML document") from exc
+    imported = 0
+    skipped = 0
+    for outline in root.findall(".//outline"):
+        url = outline.attrib.get("xmlUrl") or outline.attrib.get("url")
+        if not url or not url.startswith(("http://", "https://")):
+            continue
+        name = outline.attrib.get("text") or outline.attrib.get("title") or url
+        try:
+            execute("INSERT INTO sources(workspace_id, name, url, kind) VALUES (?, ?, ?, 'rss')", (workspace_id, name[:160], url))
+            imported += 1
+        except Exception as exc:
+            if "UNIQUE constraint" in str(exc):
+                skipped += 1
+            else:
+                raise
+    return {"imported": imported, "skipped": skipped}
+
+
+def _xml_escape(value: str) -> str:
+    from xml.sax.saxutils import escape
+    return escape(str(value), {"'": "&apos;", '"': "&quot;"})
 
 
 # The production image includes the lightweight frontend. Keeping this optional
