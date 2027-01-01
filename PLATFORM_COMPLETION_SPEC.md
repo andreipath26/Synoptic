@@ -656,3 +656,30 @@ Synoptic is complete when a user can:
 - run the system locally, on a server, or on a mobile/desktop client;
 - remain useful without paid data providers or external AI.
 
+
+
+## 22. God’s Eye View architectural integration
+
+The live God’s Eye View repository has been audited as an architectural reference. Synoptic must adopt the following patterns while remaining a deterministic, free-first research platform:
+
+- declarative source manifests with coverage, limits, freshness, fallback, attribution, licence, credentials, and kill-switch metadata;
+- provider adapters that return normalized snapshots rather than leaking upstream response formats;
+- explicit current, stale, partial, fallback, degraded, and unavailable states;
+- raw observations, item versions, evidence fragments, claims, entities, locations, timelines, contradictions, and source lineage;
+- one typed query/action tool catalog with schemas, structured results, stable errors, cancellation, and interceptors;
+- separate tool surfaces for internal workflows, API, MCP, CLI, voice, and administration;
+- workflow definitions separated from tool implementations and run records;
+- run lifecycle with queued, running, succeeded, failed, and cancelled states;
+- immutable renderer-neutral research artifacts;
+- explicit point, line, polygon, corridor, area, route, and global scopes;
+- geocoded locations with ambiguity, confidence, temporal validity, and source evidence;
+- deterministic OSRM/Valhalla-style routing and reachability behind a provider interface;
+- transport-neutral voice sessions with push-to-talk, cancellation, confirmation, transcripts, and audit records;
+- voice as an interface to the deterministic command layer, not a separate AI assistant;
+- MCP as a thin adapter around the canonical tool catalog;
+- fixed provider registries, SSRF protection, redirect validation, quotas, timeouts, byte limits, and server-side credentials;
+- machine-readable licence and attribution governance for every source;
+- lazy loading, bounded queues, provider budgets, cache policy, and workload-aware resource adaptation;
+- contract, fixture, deterministic integration, security-negative, geospatial, voice, browser, deployment, and recovery tests.
+
+The full phase-by-phase plan is maintained in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md). No God’s Eye View data, visual stack, cloud voice dependency, or provider-specific implementation is to be imported wholesale without separate technical, security, and licensing review.
