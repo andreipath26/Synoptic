@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from app.services.rss import FeedItem, fetch_feed, fetch_gdelt_events
 from app.services.web import fetch_webpage
 from app.services.public_data import fetch_gdacs, fetch_reliefweb, fetch_usgs, fetch_json_records
+from app.services.universal import fetch_universal
 
 
 @dataclass
@@ -40,6 +41,9 @@ def collect_source(source, *, feed_fetcher=fetch_feed, gdelt_fetcher=fetch_gdelt
     if kind == "json_api":
         result = fetch_json_records(source["url"])
         return ConnectorResult(result.items, raw_payload=result.raw_payload)
+    if kind in {"auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json"}:
+        items, raw_payload = fetch_universal(source["url"], kind)
+        return ConnectorResult(items, raw_payload=json.dumps({"source_url": source["url"], "items": [item.__dict__ for item in items], "raw": raw_payload}, ensure_ascii=False))
     response = feed_fetcher(
         source["url"],
         etag=source["etag"],
@@ -51,3 +55,4 @@ def collect_source(source, *, feed_fetcher=fetch_feed, gdelt_fetcher=fetch_gdelt
         response.last_modified,
         json.dumps([item.__dict__ for item in response.items]),
     )
+
