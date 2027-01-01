@@ -553,12 +553,17 @@ async def _scheduler_loop() -> None:
     interval = max(15, int(os.getenv("SYNOPTIC_SCHEDULER_SECONDS", "60")))
     while True:
         await asyncio.sleep(interval)
-        for workspace in rows("SELECT id FROM workspaces"):
+        due_workspaces = rows(
+            """SELECT DISTINCT workspace_id FROM scheduled_jobs
+               WHERE enabled = 1 AND (next_run_at IS NULL OR next_run_at <= ?)""",
+            (_now(),),
+        )
+        for workspace in due_workspaces:
             try:
                 await asyncio.to_thread(ingest_workspace, workspace["id"], True)
             except Exception:
-                # Individual source failures are recorded by ingestion; the
-                # scheduler must keep servicing other workspaces.
+                # Individual source failures are recorded by ingestion; a
+                # locked or failed workspace must not stop other job queues.
                 continue
 
 
