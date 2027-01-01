@@ -445,10 +445,18 @@ def research_packet(
     limit: int = Query(10, ge=1, le=25),
 ) -> dict:
     results = search_items(workspace_id, q=q, limit=limit)
+    item_ids = [item.id for item in results]
+    evidence: list[dict] = []
+    if item_ids:
+        placeholders = ", ".join("?" for _ in item_ids)
+        evidence = [dict(row) for row in rows(
+            f"SELECT * FROM evidence_fragments WHERE workspace_id = ? AND item_id IN ({placeholders}) ORDER BY id DESC",
+            tuple([workspace_id, *item_ids]),
+        )]
     return {
         "question": q,
         "observations": [item.model_dump() for item in results],
-        "evidence": list_evidence(workspace_id),
+        "evidence": evidence,
         "model_input_policy": "Only the returned observations and evidence may be passed to an optional model.",
     }
 
