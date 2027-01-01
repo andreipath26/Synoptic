@@ -125,6 +125,100 @@ def init_db() -> None:
                 UNIQUE(item_id, quote, locator)
             );
 
+            CREATE TABLE IF NOT EXISTS evidence_locations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                evidence_id INTEGER NOT NULL UNIQUE REFERENCES evidence_fragments(id) ON DELETE CASCADE,
+                locator_type TEXT NOT NULL,
+                line_start INTEGER,
+                line_end INTEGER,
+                char_start INTEGER,
+                char_end INTEGER,
+                byte_start INTEGER,
+                byte_end INTEGER,
+                paragraph INTEGER,
+                page INTEGER,
+                slide INTEGER,
+                row_start INTEGER,
+                row_end INTEGER,
+                column_start INTEGER,
+                column_end INTEGER,
+                frame_start INTEGER,
+                frame_end INTEGER,
+                timestamp_start REAL,
+                timestamp_end REAL,
+                json_path TEXT,
+                region_json TEXT,
+                locator_hash TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CHECK (line_start IS NULL OR line_start >= 1),
+                CHECK (line_end IS NULL OR line_end >= 1),
+                CHECK (char_start IS NULL OR char_start >= 0),
+                CHECK (char_end IS NULL OR char_end >= 0),
+                CHECK (byte_start IS NULL OR byte_start >= 0),
+                CHECK (byte_end IS NULL OR byte_end >= 0),
+                CHECK (paragraph IS NULL OR paragraph >= 1),
+                CHECK (page IS NULL OR page >= 1),
+                CHECK (slide IS NULL OR slide >= 1),
+                CHECK (row_start IS NULL OR row_start >= 1),
+                CHECK (row_end IS NULL OR row_end >= 1),
+                CHECK (column_start IS NULL OR column_start >= 1),
+                CHECK (column_end IS NULL OR column_end >= 1),
+                CHECK (frame_start IS NULL OR frame_start >= 0),
+                CHECK (frame_end IS NULL OR frame_end >= 0),
+                CHECK (timestamp_start IS NULL OR timestamp_start >= 0),
+                CHECK (timestamp_end IS NULL OR timestamp_end >= 0)
+            );
+
+            CREATE TABLE IF NOT EXISTS claims (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                statement TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open',
+                verification_status TEXT NOT NULL DEFAULT 'unresolved',
+                origin TEXT NOT NULL DEFAULT 'user',
+                confidence REAL,
+                notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CHECK (status IN ('open', 'reviewed', 'archived')),
+                CHECK (verification_status IN ('unresolved', 'supported_by_evidence', 'contradicted_by_evidence', 'mixed_evidence')),
+                CHECK (origin IN ('user', 'extracted', 'inferred', 'model_generated')),
+                CHECK (confidence IS NULL OR (confidence >= 0 AND confidence <= 1))
+            );
+
+            CREATE TABLE IF NOT EXISTS claim_evidence (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                claim_id INTEGER NOT NULL REFERENCES claims(id) ON DELETE CASCADE,
+                evidence_id INTEGER NOT NULL REFERENCES evidence_fragments(id) ON DELETE CASCADE,
+                stance TEXT NOT NULL,
+                relation_type TEXT NOT NULL DEFAULT 'direct',
+                rationale TEXT NOT NULL DEFAULT '',
+                confidence REAL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(claim_id, evidence_id),
+                CHECK (stance IN ('support', 'contradict', 'neutral')),
+                CHECK (relation_type IN ('direct', 'derived', 'context')),
+                CHECK (confidence IS NULL OR (confidence >= 0 AND confidence <= 1))
+            );
+
+            CREATE TABLE IF NOT EXISTS annotations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                target_type TEXT NOT NULL,
+                target_id INTEGER NOT NULL,
+                annotation_type TEXT NOT NULL DEFAULT 'note',
+                body TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CHECK (target_type IN ('claim', 'evidence', 'item')),
+                CHECK (annotation_type IN ('note', 'highlight', 'question', 'decision', 'correction'))
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_claims_workspace ON claims(workspace_id, updated_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_claim_evidence_claim ON claim_evidence(claim_id);
+            CREATE INDEX IF NOT EXISTS idx_claim_evidence_evidence ON claim_evidence(evidence_id);
+            CREATE INDEX IF NOT EXISTS idx_annotations_target ON annotations(workspace_id, target_type, target_id);
+
             CREATE TABLE IF NOT EXISTS research_questions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -336,4 +430,3 @@ def execute(query: str, params: tuple = ()) -> int:
     with connect() as db:
         cursor = db.execute(query, params)
         return cursor.lastrowid or 0
-
