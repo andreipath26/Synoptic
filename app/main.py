@@ -33,6 +33,7 @@ from app.schemas import (
 from app.services.commands import help_text, interpret
 from app.services.connectors import collect_source
 from app.services.discovery import catalog_metadata, discover_sources as discover_catalog_sources
+from app.services.source_directory import directory_metadata, search_directories
 from app.services.reliability import RetryPolicy, run_with_retries
 from app.services.public_data import connector_specs
 from app.services.searxng import search as search_searxng
@@ -301,7 +302,7 @@ def discover_sources(url: str = Query(min_length=8, max_length=2048)) -> dict:
 @app.get("/api/source-catalog")
 def source_catalog() -> dict:
     """Return the inspectable, replaceable public-source catalog metadata."""
-    return catalog_metadata()
+    return {**catalog_metadata(), "live_directories": directory_metadata()}
 
 
 @app.get("/api/connectors")
@@ -332,6 +333,17 @@ def discover_source_candidates(
         roles=role,
         limit=limit,
     ).to_dict()
+
+
+@app.get("/api/source-directory")
+def source_directory(
+    q: str = "",
+    family: list[str] = Query(default=[]),
+    registry: list[str] = Query(default=[]),
+    limit: int = Query(50, ge=1, le=100),
+) -> dict:
+    """Search live public registries containing thousands of source records."""
+    return search_directories(q, families=family, registries=registry, limit=limit)
 
 
 @app.get("/api/discover/web")
@@ -981,3 +993,4 @@ def _xml_escape(value: str) -> str:
 FRONTEND_DIST = Path(os.getenv("SYNOPTIC_FRONTEND_DIST", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
 if FRONTEND_DIST.exists():
     app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
+
