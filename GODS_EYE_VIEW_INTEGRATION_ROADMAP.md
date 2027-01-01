@@ -1606,3 +1606,9 @@ Synoptic is complete when a user can:
 - operate without paid providers, hosted control planes, or remote models.
 
 Synoptic must remain a public-interest research and coordination platform, not a tactical targeting system, not an intrusion framework, not a black-box AI engine, and not a safety guarantee.
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.
