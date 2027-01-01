@@ -1,4 +1,7 @@
+import csv
 import hashlib
+import io
+import zipfile
 from dataclasses import dataclass
 
 import feedparser
@@ -86,3 +89,49 @@ def fetch_feed(
         response.headers.get("etag"),
         response.headers.get("last-modified"),
     )
+
+
+def fetch_gdelt_events(timeout: float = 30.0, limit: int = 200) -> list[FeedItem]:
+    """Fetch the latest official GDELT event export without the rate-limited DOC API."""
+    update_response = httpx.get(
+        "https://data.gdeltproject.org/gdeltv2/lastupdate.txt",
+        timeout=timeout,
+        follow_redirects=True,
+        headers={"User-Agent": "Synoptic/0.1 (+https://github.com/andreipath26/Synoptic)"},
+    )
+    update_response.raise_for_status()
+    export_url = next(
+        (line.split()[-1] for line in update_response.text.splitlines() if ".export.CSV.zip" in line),
+        None,
+    )
+    if not export_url:
+        raise ValueError("GDELT did not publish a current event export URL.")
+    archive_response = httpx.get(export_url, timeout=timeout, follow_redirects=True)
+    archive_response.raise_for_status()
+    items: list[FeedItem] = []
+    with zipfile.ZipFile(io.BytesIO(archive_response.content)) as archive:
+        member = archive.namelist()[0]
+        reader = csv.reader(io.TextIOWrapper(archive.open(member), encoding="utf-8", errors="replace"), delimiter="\t")
+        for row in reader:
+            if len(row) <= 60:
+                continue
+            actor_one = row[6].strip() or row[5].strip() or "Unknown actor"
+            actor_two = row[16].strip() or row[15].strip()
+            event_code = row[26].strip() or "event"
+            place = row[52].strip() or row[53].strip()
+            title = f"GDELT event {event_code}: {actor_one}"
+            if actor_two:
+                title += f" and {actor_two}"
+            summary = f"Global event record{f' near {place}' if place else ''}. " \
+                f"Mentions: {row[31] or '0'}; sources: {row[32] or '0'}; tone: {row[34] or 'unknown'}."
+            source_url = row[60].strip() or export_url
+            items.append(FeedItem(
+                title=title[:500],
+                url=source_url,
+                summary=summary[:10_000],
+                published_at=row[59].strip() or None,
+                content_hash=_hash_item(source_url, title, summary),
+            ))
+            if len(items) >= limit:
+                break
+    return items
