@@ -883,3 +883,7 @@ Forecasting is now a first-class roadmap capability. Synoptic will support trans
 The Synoptic roadmap now covers the complete five-mode platform: Follow, Research, Incident, Field, and Idea, with shared evidence, provenance, geospatial, alerting, forecasting, offline, humanitarian, secure-submission, API, MCP, CLI, and voice capabilities.
 
 Full details are in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+## Authoritative roadmap
+
+The single source of truth for implementation order and completion status is [ROADMAP.md](ROADMAP.md).
