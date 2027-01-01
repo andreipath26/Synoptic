@@ -30,7 +30,7 @@ jobs:
       - name: Install Python build dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install fastapi "uvicorn[standard]" feedparser httpx socksio python-multipart pytest
+          python -m pip install fastapi "uvicorn[standard]" feedparser httpx socksio python-multipart pytest pypdf python-docx odfpy
 
       - name: Install frontend dependencies
         working-directory: frontend
