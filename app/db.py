@@ -161,6 +161,58 @@ def init_db() -> None:
                 enabled INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
+
+            CREATE TABLE IF NOT EXISTS clusters (
+                id TEXT PRIMARY KEY,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                reason TEXT NOT NULL,
+                shared_tokens TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS cluster_items (
+                cluster_id TEXT NOT NULL REFERENCES clusters(id) ON DELETE CASCADE,
+                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                PRIMARY KEY (cluster_id, item_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS entities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                entity_type TEXT NOT NULL,
+                confidence REAL NOT NULL DEFAULT 0.5,
+                UNIQUE(workspace_id, name, entity_type)
+            );
+
+            CREATE TABLE IF NOT EXISTS item_entities (
+                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+                start_offset INTEGER,
+                end_offset INTEGER,
+                PRIMARY KEY (item_id, entity_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS relationships (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                left_entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+                right_entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+                relation TEXT NOT NULL,
+                item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+                confidence REAL NOT NULL DEFAULT 0.5,
+                UNIQUE(workspace_id, left_entity_id, right_entity_id, relation, item_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS timeline_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                event_time TEXT,
+                title TEXT NOT NULL,
+                source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                UNIQUE(workspace_id, item_id)
+            );
             """
         )
         _ensure_column(db, "sources", "last_checked_at", "TEXT")
