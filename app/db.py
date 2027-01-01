@@ -3,7 +3,12 @@ import sqlite3
 from pathlib import Path
 
 DATABASE_PATH = Path(os.getenv("SYNOPTIC_DATABASE", "synoptic.db"))
-DEFAULT_GLOBAL_SOURCE = "https://api.gdeltproject.org/api/v2/doc/doc?query=(world%20OR%20international)&mode=artlist&maxrecords=100&timespan=1h&sort=datedesc&format=rssarchive"
+DEFAULT_GLOBAL_SOURCES = [
+    ("GDELT Global Discovery", "https://api.gdeltproject.org/api/v2/doc/doc?query=(world%20OR%20international)&mode=artlist&maxrecords=100&timespan=1h&sort=datedesc&format=rssarchive", "multilingual", "global_aggregator"),
+    ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "en", "international_broadcaster"),
+    ("Deutsche Welle World", "https://rss.dw.com/rdf/rss-en-world", "en", "international_broadcaster"),
+    ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "en", "international_broadcaster"),
+]
 
 
 def connect() -> sqlite3.Connection:
@@ -130,13 +135,14 @@ def init_db() -> None:
                 ("World Now", "Your starting workspace. Add anything you want to follow.", ""),
             )
         world_workspace = db.execute("SELECT id FROM workspaces WHERE name = ? ORDER BY id LIMIT 1", ("World Now",)).fetchone()
-        if world_workspace and db.execute("SELECT 1 FROM sources WHERE workspace_id = ? LIMIT 1", (world_workspace[0],)).fetchone() is None:
-            db.execute(
-                """INSERT INTO sources(
-                    workspace_id, name, url, kind, languages, source_category, primary_source
-                ) VALUES (?, ?, ?, 'rss', ?, ?, 0)""",
-                (world_workspace[0], "GDELT Global Discovery", DEFAULT_GLOBAL_SOURCE, "multilingual", "global_aggregator"),
-            )
+        if world_workspace:
+            for name, url, language, category in DEFAULT_GLOBAL_SOURCES:
+                db.execute(
+                    """INSERT OR IGNORE INTO sources(
+                        workspace_id, name, url, kind, languages, source_category, primary_source
+                    ) VALUES (?, ?, ?, 'rss', ?, ?, 0)""",
+                    (world_workspace[0], name, url, language, category),
+                )
 
 
 def _ensure_column(db: sqlite3.Connection, table: str, column: str, definition: str) -> None:
