@@ -121,6 +121,11 @@ def init_db() -> None:
                 timestamp_end REAL,
                 transformation TEXT NOT NULL DEFAULT 'direct_observation',
                 confidence REAL NOT NULL DEFAULT 1.0,
+                evidence_role TEXT NOT NULL DEFAULT 'observation',
+                origin TEXT NOT NULL DEFAULT 'source',
+                model_name TEXT,
+                created_by TEXT,
+                parent_evidence_id INTEGER REFERENCES evidence_fragments(id) ON DELETE SET NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(item_id, quote, locator)
             );
@@ -262,6 +267,64 @@ def init_db() -> None:
                 item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
                 raw_observation_id INTEGER REFERENCES raw_observations(id) ON DELETE SET NULL,
                 transformation TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS source_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                event_type TEXT NOT NULL,
+                previous_url TEXT,
+                previous_status TEXT,
+                content_hash TEXT,
+                details TEXT NOT NULL DEFAULT '',
+                occurred_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS locations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                label TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT 'mentioned',
+                country_code TEXT,
+                region_code TEXT,
+                latitude REAL,
+                longitude REAL,
+                provenance TEXT NOT NULL DEFAULT 'explicit',
+                confidence REAL NOT NULL DEFAULT 1.0,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(workspace_id, label, latitude, longitude)
+            );
+
+            CREATE TABLE IF NOT EXISTS item_locations (
+                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                location_id INTEGER NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
+                relation TEXT NOT NULL DEFAULT 'mentioned',
+                evidence_id INTEGER REFERENCES evidence_fragments(id) ON DELETE SET NULL,
+                PRIMARY KEY(item_id, location_id, relation)
+            );
+
+            CREATE TABLE IF NOT EXISTS area_observations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                location_id INTEGER NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
+                item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+                observation_type TEXT NOT NULL,
+                severity TEXT NOT NULL DEFAULT 'unknown',
+                status TEXT NOT NULL DEFAULT 'reported',
+                observed_at TEXT,
+                confidence REAL NOT NULL DEFAULT 0.5,
+                details TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS route_queries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                waypoints TEXT NOT NULL,
+                radius_km REAL NOT NULL DEFAULT 25,
+                result_count INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -437,6 +500,14 @@ def init_db() -> None:
         _ensure_column(db, "evidence_fragments", "timestamp_end", "REAL")
         _ensure_column(db, "evidence_fragments", "transformation", "TEXT NOT NULL DEFAULT 'direct_observation'")
         _ensure_column(db, "evidence_fragments", "confidence", "REAL NOT NULL DEFAULT 1.0")
+        _ensure_column(db, "evidence_fragments", "evidence_role", "TEXT NOT NULL DEFAULT 'observation'")
+        _ensure_column(db, "evidence_fragments", "origin", "TEXT NOT NULL DEFAULT 'source'")
+        _ensure_column(db, "evidence_fragments", "model_name", "TEXT")
+        _ensure_column(db, "evidence_fragments", "created_by", "TEXT")
+        _ensure_column(db, "evidence_fragments", "parent_evidence_id", "INTEGER")
+        _ensure_column(db, "entities", "canonical_name", "TEXT")
+        _ensure_column(db, "entities", "aliases", "TEXT NOT NULL DEFAULT '[]'")
+        _ensure_column(db, "entities", "stable_id", "TEXT")
         db.execute(
             """INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region)
                SELECT id, title, summary, matched_topics, language, country, region FROM items"""

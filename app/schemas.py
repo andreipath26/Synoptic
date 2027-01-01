@@ -127,6 +127,11 @@ class EvidenceCreate(BaseModel):
     timestamp_end: float | None = Field(default=None, ge=0)
     transformation: str = Field(default="direct_observation", max_length=120)
     confidence: float = Field(default=1.0, ge=0, le=1)
+    evidence_role: Literal["observation", "extraction", "inference", "model_output", "user_note"] = "observation"
+    origin: Literal["source", "parser", "model", "user", "derived"] = "source"
+    model_name: str | None = Field(default=None, max_length=160)
+    created_by: str | None = Field(default=None, max_length=160)
+    parent_evidence_id: int | None = None
 
 
 class ClaimCreate(BaseModel):

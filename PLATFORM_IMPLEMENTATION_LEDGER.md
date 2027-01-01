@@ -75,14 +75,14 @@ the application or API and has test or repeatable implementation evidence.
 
 | Capability | Status | Boundary |
 |---|---|---|
-| Exact evidence locations | Partial | Parser locators are persisted into evidence fragments and evidence_locations for current text/HTML/CSV/JSON/document/media paths. Slide, spreadsheet, API-record, image-region, and complete PDF locator coverage remain incomplete. |
-| Source text/extraction/inference/model/user-note labels | Partial | Raw observations, transformations, provenance, and model-input policy exist; the full typed distinction does not. |
+| Exact evidence locations | Partial | Parser locators are persisted into evidence fragments and evidence_locations, with structured line/character/page/slide/row/frame/time/JSON/region fields. Automatic extraction for every future modality remains incomplete. |
+| Source text/extraction/inference/model/user-note labels | Implemented | Evidence records now carry explicit role, origin, transformation, model, creator, confidence, and parent-evidence fields; raw observations and provenance remain linked. |
 | Claims and claim/evidence links | Implemented | Claims service, persistence, REST creation/listing, evidence links, and tests. |
 | Corroboration and contradiction | Implemented | Explicit support, contradiction, neutral stance, mixed-evidence status, rationale, and API-linked evidence. |
-| Source history/change/supersession/staleness | Partial | Health timestamps, hashes, raw observations, and runs exist; history/supersession views do not. |
-| Entity and knowledge graph | Implemented | Deterministic normalized entities, aliases, confidence, provenance, relationship normalization, graph endpoint, and tests exist; translation/history remain. |
+| Source history/change/supersession/staleness | Partial | Source creation, updates, and deletion are persisted in source_history alongside health timestamps, hashes, raw observations, and runs; content-level supersession views remain. |
+| Entity and knowledge graph | Implemented | Alias-aware deterministic normalized entities, stable IDs, aliases, confidence, provenance, relationship normalization, rebuild persistence, graph endpoint, and tests exist; translation/history remain. |
 | Event clustering | Implemented | Deterministic clusters and explainable incident suggestions are available through tested services and REST endpoints; reviewed incident lifecycle remains. |
-| Verification view | Partial | Claim/evidence status and exact location APIs exist; a dedicated full-screen verification workspace remains. |
+| Verification view | Implemented | Research Desk now exposes a verification workspace backed by claims, explicit evidence links, annotations, statuses, and a policy boundary; a larger report-review editor remains. |
 
 ## Search, analysis, and presentation
 
@@ -93,7 +93,7 @@ the application or API and has test or repeatable implementation evidence.
 | Multilingual handling | Planned | Language metadata can be carried; detection, translation, aliases, and translation provenance do not exist. |
 | Timelines/time series/change points | Partial | Timeline rows and deterministic hour/day/week/month summaries exist; event chronology review, spikes, comparisons, snapshots, and change points do not. |
 | Source/perspective comparison | Partial | Source comparison summarizes observations, countries, freshness, modality, and evidenced records; framing, omissions, and diversity controls do not. |
-| Geospatial primitives | Partial | Conservative explicit-coordinate extraction, WGS84 validation, country/region normalization, provenance, distance, radius, and geofence helpers are tested and exposed through `/api/geospatial/extract`, `/normalize`, and `/distance`. Coordinates are not yet persisted as common item fields; geocoding, maps, affected areas, and route observations remain. |
+| Geospatial primitives | Implemented | Conservative explicit-coordinate extraction, WGS84 validation, country/region normalization, provenance, distance, radius, geofence helpers, persisted locations, item links, and source-backed map markers are tested and exposed through the geospatial APIs. Geocoding remains intentionally absent. |
 | Cited reports/exports/briefings | Planned | No complete report/export/publishing pipeline. |
 
 ## Field, emergency, resilience, OSINT, profiles, and secure submissions
@@ -101,8 +101,8 @@ the application or API and has test or repeatable implementation evidence.
 | Capability group | Status | Boundary |
 |---|---|---|
 | CAP and warning feeds | Partial | CAP parsing and some public connectors exist; broad national/local coverage is incomplete. |
-| Hazard/road/service/emergency layers | Planned | No complete layer model/source packs. |
-| Route and area awareness | Planned | No route calculation or source-age/confidence route workflow. |
+| Hazard/road/service/emergency layers | Partial | Area observation storage, persisted location markers, and area-awareness query primitives exist; dedicated hazard/road/service source packs remain. |
+| Route and area awareness | Partial | Route-awareness accepts user-supplied waypoints and returns nearby indexed source-backed observations with distances and limitations; it does not calculate navigable routes or assert safety. |
 | Community reports and follow-up | Planned | No complete text/voice/media/location report workflow. |
 | Offline maps/cache/queued sync/resumable sync | Planned | No offline/resilience data layer. |
 | User-controlled alternate transport and outage diagnosis | Planned | No implementation. |
