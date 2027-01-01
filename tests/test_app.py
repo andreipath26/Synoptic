@@ -219,6 +219,33 @@ def test_ingestion_collects_all_sources_concurrently_when_one_fails() -> None:
         assert second_health["last_error"] is None
 
 
+def test_ingestion_persists_raw_observation_and_provenance() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Provenance"}).json()
+        workspace_id = workspace["id"]
+        client.post(
+            f"/api/workspaces/{workspace_id}/sources",
+            json={"name": "Evidence feed", "url": "https://example.org/evidence.xml"},
+        )
+        item = FeedItem(
+            title="Evidence item",
+            url="https://example.org/evidence-item",
+            summary="Original source material.",
+            published_at=None,
+            content_hash="provenance-item",
+        )
+        response = type("FeedResponse", (), {"items": [item], "etag": None, "last_modified": None})()
+        with patch("app.main.fetch_feed", return_value=response):
+            result = client.post(f"/api/workspaces/{workspace_id}/ingest")
+        assert result.status_code == 200
+        from app.db import rows
+        assert rows("SELECT COUNT(*) AS n FROM raw_observations")[0]["n"] >= 1
+        assert rows("SELECT COUNT(*) AS n FROM provenance_records")[0]["n"] >= 1
+        coverage = client.get(f"/api/workspaces/{workspace_id}/coverage")
+        assert coverage.status_code == 200
+        assert "source_categories" in coverage.json()
+
+
 def test_search_evidence_research_packet_and_command_api() -> None:
     with TestClient(app) as client:
         workspace = client.post("/api/workspaces", json={"name": "Research"}).json()
