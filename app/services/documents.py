@@ -14,6 +14,8 @@ import importlib
 import io
 import json
 import re
+import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
@@ -251,6 +253,33 @@ def _optional_module(module_name: str, kind: str, dependency: str | None = None)
         raise DocumentDependencyError(kind, dependency or module_name.split(".")[0]) from exc
 
 
+def _ocr_document(data: bytes, source_url: str, filename: str) -> list[DocumentObservation]:
+    """Extract text from an image with optional system Tesseract."""
+    suffix = Path(filename).suffix or ".png"
+    with tempfile.TemporaryDirectory(prefix="synoptic-ocr-") as directory:
+        image_path = Path(directory) / f"input{suffix}"
+        output_base = Path(directory) / "ocr"
+        image_path.write_bytes(data)
+        try:
+            result = subprocess.run(
+                ["tesseract", str(image_path), str(output_base), "-l", "eng"],
+                capture_output=True, text=True, timeout=30, check=False,
+            )
+        except FileNotFoundError as exc:
+            raise DocumentDependencyError("ocr", "tesseract-ocr") from exc
+        except subprocess.SubprocessError as exc:
+            raise DocumentFormatError(f"OCR failed: {exc}") from exc
+        if result.returncode != 0:
+            raise DocumentFormatError(f"OCR failed: {result.stderr.strip() or 'Tesseract returned an error'}")
+        text_path = output_base.with_suffix(".txt")
+        text = text_path.read_text(encoding="utf-8", errors="replace") if text_path.exists() else ""
+    if not _text(text):
+        raise DocumentFormatError("OCR completed but returned no text")
+    return [_observation(Path(filename).stem or "OCR document", source_url, text, locator_metadata={
+        "document_type": "image", "extraction": "ocr", "locator_type": "image", "locator": "full image",
+    })]
+
+
 def _pdf_document(data: bytes, source_url: str) -> list[DocumentObservation]:
     module = _optional_module("pypdf", "pdf")
     try:
@@ -323,6 +352,8 @@ def normalize_document(data: bytes | str, *, filename: str = "document.txt", sou
         return _docx_document(binary, effective_url)
     if normalized_kind == "odt":
         return _odt_document(binary, effective_url)
+    if normalized_kind in {"png", "jpg", "jpeg", "tif", "tiff", "webp", "bmp"}:
+        return _ocr_document(binary, effective_url, filename)
     raise UnsupportedDocumentError(f"Unsupported document format: {normalized_kind}")
 
 
