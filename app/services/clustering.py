@@ -14,6 +14,8 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
+from app.services.entities import extract_entities, normalize_entity_key
+
 
 TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
@@ -109,6 +111,34 @@ class EventCluster:
             "reason": self.reason,
             "methods": list(self.methods),
             "similarity_threshold": self.similarity_threshold,
+        }
+
+
+@dataclass(frozen=True)
+class IncidentSuggestion:
+    """A reviewable incident candidate derived from a non-singleton cluster."""
+
+    incident_id: str
+    cluster_id: str
+    title: str
+    item_ids: tuple[str, ...]
+    source_ids: tuple[str, ...]
+    entities: tuple[str, ...]
+    confidence: float
+    signals: tuple[str, ...]
+    status: str = "suggested"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "incident_id": self.incident_id,
+            "cluster_id": self.cluster_id,
+            "title": self.title,
+            "item_ids": list(self.item_ids),
+            "source_ids": list(self.source_ids),
+            "entities": list(self.entities),
+            "confidence": self.confidence,
+            "signals": list(self.signals),
+            "status": self.status,
         }
 
 
@@ -289,4 +319,96 @@ def cluster_items(
             )
         )
     return sorted(clusters, key=lambda cluster: cluster.cluster_id)
+
+
+def _suggestion_title(items: Mapping[str, NormalizedItem], item_ids: Sequence[str]) -> str:
+    candidates = [items[item_id] for item_id in item_ids]
+    # Prefer the most informative title, with stable tie-breakers.  This is a
+    # label for review, not a generated summary.
+    chosen = sorted(candidates, key=lambda item: (-len(item.title.split()), len(item.title), item.item_id))[0]
+    return chosen.title or f"Suggested incident ({len(item_ids)} observations)"
+
+
+def suggest_incidents(
+    items: Sequence[Mapping[str, Any] | NormalizedItem],
+    *,
+    clusters: Sequence[EventCluster] | None = None,
+    similarity_threshold: float = 0.55,
+    min_shared_tokens: int = 2,
+    min_cluster_size: int = 2,
+) -> list[IncidentSuggestion]:
+    """Turn deterministic event clusters into reviewable incident suggestions.
+
+    Suggestions require at least ``min_cluster_size`` observations.  Confidence
+    is derived only from pair-link scores, source diversity, and repeated
+    named-entity spellings; no external lookup or model inference is involved.
+    """
+
+    if min_cluster_size < 2:
+        raise ValueError("min_cluster_size must be at least 2")
+    normalized = [item if isinstance(item, NormalizedItem) else normalize_item(item, index=index) for index, item in enumerate(items)]
+    raw_text_by_id: dict[str, str] = {}
+    for item in items:
+        if isinstance(item, NormalizedItem):
+            raw_text_by_id[item.item_id] = f"{item.title} {item.summary}"
+        else:
+            raw_text_by_id[normalize_item(item).item_id] = " ".join(
+                str(item.get(field) or "") for field in ("title", "summary", "content", "description")
+            )
+    by_id = {item.item_id: item for item in normalized}
+    if len(by_id) != len(normalized):
+        raise ValueError("duplicate item id")
+    selected_clusters = list(clusters) if clusters is not None else cluster_items(
+        normalized, similarity_threshold=similarity_threshold, min_shared_tokens=min_shared_tokens
+    )
+    suggestions: list[IncidentSuggestion] = []
+    for cluster in selected_clusters:
+        if cluster.size < min_cluster_size:
+            continue
+        cluster_items_by_id = {item_id: by_id[item_id] for item_id in cluster.item_ids if item_id in by_id}
+        if len(cluster_items_by_id) < min_cluster_size:
+            continue
+        source_ids = tuple(sorted({item.source_id for item in cluster_items_by_id.values() if item.source_id}))
+        entity_sets: list[set[str]] = []
+        display_names: dict[str, str] = {}
+        for item in cluster_items_by_id.values():
+            found = extract_entities(raw_text_by_id.get(item.item_id, f"{item.title} {item.summary}"))
+            keys: set[str] = set()
+            for entity in found:
+                key = normalize_entity_key(entity["name"])
+                if key:
+                    keys.add(key)
+                    display_names.setdefault(key, entity["name"])
+            entity_sets.append(keys)
+        repeated_entities = sorted(
+            (key for key in set.intersection(*entity_sets) if entity_sets),
+            key=normalize_entity_key,
+        ) if entity_sets and all(entity_sets) else []
+        scores = [link.score for link in cluster.links]
+        link_confidence = sum(scores) / len(scores) if scores else 0.0
+        source_factor = min(1.0, len(source_ids) / 2) if source_ids else 0.5
+        entity_factor = min(1.0, len(repeated_entities) / 2) if repeated_entities else 0.0
+        confidence = round(min(1.0, 0.75 * link_confidence + 0.15 * source_factor + 0.10 * entity_factor), 6)
+        signals = []
+        if "content_hash" in cluster.methods:
+            signals.append("matching normalized content hash")
+        if "token_similarity" in cluster.methods:
+            signals.append(f"token similarity across {len(cluster.links)} link(s)")
+        if len(source_ids) > 1:
+            signals.append(f"reported by {len(source_ids)} sources")
+        if repeated_entities:
+            signals.append("repeated named entity: " + ", ".join(display_names[key] for key in repeated_entities))
+        suggestions.append(
+            IncidentSuggestion(
+                incident_id="incident-" + hashlib.sha256(cluster.cluster_id.encode("utf-8")).hexdigest()[:16],
+                cluster_id=cluster.cluster_id,
+                title=_suggestion_title(cluster_items_by_id, cluster.item_ids),
+                item_ids=tuple(cluster.item_ids),
+                source_ids=source_ids,
+                entities=tuple(display_names[key] for key in repeated_entities),
+                confidence=confidence,
+                signals=tuple(signals),
+            )
+        )
+    return sorted(suggestions, key=lambda suggestion: suggestion.incident_id)
 
