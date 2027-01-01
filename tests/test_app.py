@@ -70,6 +70,32 @@ def test_default_workspace_and_feed_discovery() -> None:
         discover.assert_called_once_with("https://example.com")
 
 
+def test_source_catalog_and_transparent_source_discovery_api() -> None:
+    with TestClient(app) as client:
+        catalog = client.get("/api/source-catalog")
+        assert catalog.status_code == 200
+        assert catalog.json()["source_count"] >= 15
+        discovery = client.get("/api/discover/sources", params={"q": "earthquake", "limit": 10})
+        assert discovery.status_code == 200
+        body = discovery.json()
+        assert body["candidates"][0]["source"]["id"] == "usgs-earthquakes"
+        assert body["selection_policy"]["publisher_country_is_not_a_quality_score"] is True
+
+
+def test_retry_policy_retries_transient_connector_failure() -> None:
+    from app.services.reliability import RetryPolicy, run_with_retries
+    attempts = []
+
+    def operation():
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise ConnectionError("temporary failure")
+        return "ok"
+
+    assert run_with_retries(operation, RetryPolicy(max_attempts=2, base_delay_seconds=0), sleep=lambda _: None) == "ok"
+    assert len(attempts) == 2
+
+
 def test_source_update_and_opml_export() -> None:
     with TestClient(app) as client:
         workspace = client.post("/api/workspaces", json={"name": "Research"})
@@ -244,6 +270,25 @@ def test_ingestion_persists_raw_observation_and_provenance() -> None:
         coverage = client.get(f"/api/workspaces/{workspace_id}/coverage")
         assert coverage.status_code == 200
         assert "source_categories" in coverage.json()
+
+
+def test_public_data_connectors_normalise_usgs_and_reliefweb_records() -> None:
+    from app.services.public_data import fetch_reliefweb, fetch_usgs
+    usgs = httpx.Response(
+        200,
+            json={"features": [{"id": "e", "geometry": {"coordinates": [1, 2]}, "properties": {"title": "Earthquake", "url": "https://example.org/e", "place": "Example"}}]},
+        request=httpx.Request("GET", "https://example.org/usgs.atom"),
+    )
+    relief = httpx.Response(
+        200,
+        json={"data": [{"id": "42", "fields": {"title": "Flood report", "description": "River rising"}}]},
+        request=httpx.Request("GET", "https://example.org/relief"),
+    )
+    with patch("app.services.public_data.httpx.get", side_effect=[usgs, relief]):
+        quake = fetch_usgs("https://example.org/usgs.atom")
+        report = fetch_reliefweb(appname="test")
+    assert quake.items[0].title == "Earthquake"
+    assert report.items[0].title == "Flood report"
 
 
 def test_search_evidence_research_packet_and_command_api() -> None:
