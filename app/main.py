@@ -27,7 +27,7 @@ from app.schemas import (
 )
 from app.services.commands import help_text, interpret
 from app.services.matching import match_topics, normalise_topics
-from app.services.rss import fetch_feed
+from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
 
 @asynccontextmanager
@@ -247,7 +247,9 @@ def ingest_workspace(workspace_id: int) -> IngestionResult:
         checked_at = _now()
         execute("UPDATE sources SET last_checked_at = ? WHERE id = ?", (checked_at, source["id"]))
         try:
-            if source["kind"] == "webpage":
+            if source["kind"] == "gdelt":
+                source_items = fetch_gdelt_events()
+            elif source["kind"] == "webpage":
                 source_items = [fetch_webpage(source["url"])]
             else:
                 feed_response = fetch_feed(
