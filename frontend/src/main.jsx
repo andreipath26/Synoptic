@@ -38,11 +38,13 @@ function ActivityCard({ item }) {
   </article>
 }
 
-function SourceHealth() {
+function SourceHealth({ health = [] }) {
+  const rows = health.length ? health.map(source => [source.name, source.kind, source.consecutive_failures ? 'Degraded' : 'Healthy']) : demoSources
+  const healthy = rows.filter(row => row[2] === 'Healthy').length
   return <section className="panel source-health">
     <header><h2>Source health</h2><button className="text-button">View sources →</button></header>
-    <div className="health-summary"><span className="health-ring">98%</span><div><b>18 sources healthy</b><small>Last checked 2 min ago</small></div></div>
-    <div className="health-list">{demoSources.map(([name, type, status]) => <div className="health-row" key={name}><span className={`status-dot ${status.toLowerCase()}`} /><div><b>{name}</b><small>{type}</small></div><span className="health-state">{status}</span></div>)}</div>
+    <div className="health-summary"><span className="health-ring">{rows.length ? Math.round((healthy / rows.length) * 100) : 98}%</span><div><b>{healthy} sources healthy</b><small>Last checked 2 min ago</small></div></div>
+    <div className="health-list">{rows.map(([name, type, status]) => <div className="health-row" key={name}><span className={`status-dot ${status.toLowerCase()}`} /><div><b>{name}</b><small>{type}</small></div><span className="health-state">{status}</span></div>)}</div>
   </section>
 }
 
@@ -96,17 +98,17 @@ function Header({ mode, setMode, onUpdate, syncing, runtime }) {
   </>
 }
 
-function WorldView({ items }) {
+function WorldView({ items, health }) {
   return <main className="dashboard-grid world-grid">
     <div className="metrics"><Metric value="42" label="New" tone="cyan" delta="+6" /><Metric value="8" label="Important" tone="amber" delta="+3" /><Metric value="5" label="Changes" tone="cyan" delta="+2" /><Metric value="18" label="Sources healthy" tone="green" delta="98%" /></div>
     <section className="panel activity-panel"><header><h2>Latest activity</h2><div className="filters"><button>All topics⌄</button><button>All priorities⌄</button><button>•••</button></div></header><div>{items.map((item, index) => <ActivityCard item={item} key={index} />)}</div><button className="load-more">Load more activity ↓</button></section>
-    <div className="right-rail"><ChangedPanel /><TopicActivity /><LivePanel /><SourceHealth /></div>
+    <div className="right-rail"><ChangedPanel /><TopicActivity /><LivePanel /><SourceHealth health={health} /></div>
     <Timeline />
   </main>
 }
 
-function CommandCenter({ items }) {
-  return <main className="dashboard-grid command-grid"><div className="metrics"><Metric value="48" label="Tracked topics" tone="cyan" delta="+6" /><Metric value="12" label="Active alerts" tone="amber" delta="+3" /><Metric value="1,284" label="Live observations" tone="cyan" delta="98%" /><Metric value="6,430" label="New items (24h)" tone="green" delta="+14%" /></div><section className="panel activity-panel command-stream"><header><h2>Evidence stream</h2><div className="filters"><button className="active-filter">All</button><button>News</button><button>OSINT</button><button>Gov</button><button>Docs</button></div></header>{items.slice(0, 3).map((item, index) => <ActivityCard item={item} key={index} />)}</section><section className="panel alert-queue"><header><h2>Event / alert queue</h2><span className="queue-count">12 new</span></header>{[['High','Escalation reported near tracked region','8m ago'],['High','Additional activity requires review','17m ago'],['Med','Transport disruption detected','26m ago'],['Low','Large public event announced','54m ago']].map(([p,t,time]) => <div className="queue-row" key={t}><Priority value={p === 'Med' ? 'Medium' : p} /><div><b>{t}</b><small>{time}</small></div></div>)}<button className="text-button queue-link">View all alerts →</button></section><Timeline /><SourceHealth /></main>
+function CommandCenter({ items, health }) {
+  return <main className="dashboard-grid command-grid"><div className="metrics"><Metric value="48" label="Tracked topics" tone="cyan" delta="+6" /><Metric value={items.length} label="Visible observations" tone="amber" delta="live" /><Metric value={health.length} label="Configured sources" tone="cyan" delta="ready" /><Metric value={items.length} label="Collected items" tone="green" delta="now" /></div><section className="panel activity-panel command-stream"><header><h2>Evidence stream</h2><div className="filters"><button className="active-filter">All</button><button>News</button><button>OSINT</button><button>Gov</button><button>Docs</button></div></header>{items.slice(0, 3).map((item, index) => <ActivityCard item={item} key={index} />)}</section><section className="panel alert-queue"><header><h2>Event / alert queue</h2><span className="queue-count">12 new</span></header>{[['High','Escalation reported near tracked region','8m ago'],['High','Additional activity requires review','17m ago'],['Med','Transport disruption detected','26m ago'],['Low','Large public event announced','54m ago']].map(([p,t,time]) => <div className="queue-row" key={t}><Priority value={p === 'Med' ? 'Medium' : p} /><div><b>{t}</b><small>{time}</small></div></div>)}<button className="text-button queue-link">View all alerts →</button></section><Timeline /><SourceHealth health={health} /></main>
 }
 
 function ResearchDesk({ items }) {
@@ -116,9 +118,14 @@ function ResearchDesk({ items }) {
 function App() {
   const [mode, setMode] = useState('world')
   const [items, setItems] = useState(demoItems)
+  const [health, setHealth] = useState([])
+  const [workspaceId, setWorkspaceId] = useState(null)
+  const [apiConnected, setApiConnected] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [runtime, setRuntime] = useState({ mode: 'adaptive', label: 'Adaptive', reason: 'Assessing this device and connection' })
-  const update = async () => { setSyncing(true); try { const response = await fetch('/api/workspaces/1/items'); if (response.ok) { const data = await response.json(); if (data.length) setItems(data.map(item => ({ ...item, source: `Source ${item.source_id}`, time: item.collected_at, tags: item.matched_topics, priority: 'Normal', icon: '◇' }))) } } catch { /* Demo data keeps the dashboard usable without the API. */ } finally { setTimeout(() => setSyncing(false), 500) } }
+  const applyApiData = (itemData) => itemData.length && setItems(itemData.map(item => ({ ...item, source: `Source ${item.source_id}`, time: item.published_at || item.collected_at, tags: item.matched_topics, priority: 'Normal', icon: '◇' })))
+  const loadWorkspace = async (id) => { const [itemResponse, healthResponse] = await Promise.all([fetch(`/api/workspaces/${id}/items`), fetch(`/api/workspaces/${id}/sources/health`)]); if (itemResponse.ok) applyApiData(await itemResponse.json()); if (healthResponse.ok) setHealth(await healthResponse.json()) }
+  const update = async () => { setSyncing(true); try { if (workspaceId) { await fetch(`/api/workspaces/${workspaceId}/ingest`, { method: 'POST' }); await loadWorkspace(workspaceId) } else { const response = await fetch('/api/workspaces/1/items'); if (response.ok) applyApiData(await response.json()) } } catch { /* Demo data keeps the dashboard usable without the API. */ } finally { setTimeout(() => setSyncing(false), 500) } }
   useEffect(() => { document.title = `Synoptic — ${mode === 'world' ? 'World View' : mode === 'command' ? 'Command Center' : 'Research Desk'}` }, [mode])
   useEffect(() => {
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection
@@ -130,7 +137,8 @@ function App() {
     else if (slowNetwork || constrainedDevice) setRuntime({ mode: 'lite', label: 'Adaptive lite', reason: 'Reduced media and refresh frequency based on available resources' })
     else setRuntime({ mode: 'full', label: 'Adaptive full', reason: 'Device and network support full presentation mode' })
   }, [])
-  return <div className={`app-shell runtime-${runtime.mode}`}><Sidebar mode={mode} setMode={setMode} /><div className="main-shell"><Header mode={mode} setMode={setMode} onUpdate={update} syncing={syncing} runtime={runtime} />{runtime.mode !== 'full' && runtime.mode !== 'adaptive' && <div className="runtime-banner">{runtime.mode === 'offline' ? 'Offline mode: showing cached material and queuing updates.' : 'Adaptive mode: reducing media, animation, and refresh traffic for this device or connection.'}</div>}{mode === 'world' && <WorldView items={items} />}{mode === 'command' && <CommandCenter items={items} />}{mode === 'research' && <ResearchDesk items={items} />}</div></div>
+  useEffect(() => { (async () => { try { const response = await fetch('/api/workspaces'); if (!response.ok) return; const workspaces = await response.json(); if (workspaces.length) { setApiConnected(true); setWorkspaceId(workspaces[0].id); await loadWorkspace(workspaces[0].id) } } catch { setApiConnected(false) } })() }, [])
+  return <div className={`app-shell runtime-${runtime.mode}`}><Sidebar mode={mode} setMode={setMode} /><div className="main-shell"><Header mode={mode} setMode={setMode} onUpdate={update} syncing={syncing} runtime={{ ...runtime, reason: apiConnected ? 'Connected to Synoptic API' : runtime.reason }} />{runtime.mode !== 'full' && runtime.mode !== 'adaptive' && <div className="runtime-banner">{runtime.mode === 'offline' ? 'Offline mode: showing cached material and queuing updates.' : 'Adaptive mode: reducing media, animation, and refresh traffic for this device or connection.'}</div>}{mode === 'world' && <WorldView items={items} health={health} />}{mode === 'command' && <CommandCenter items={items} health={health} />}{mode === 'research' && <ResearchDesk items={items} />}</div></div>
 }
 
 render(<App />, document.getElementById('root'))
