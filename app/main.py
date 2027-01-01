@@ -20,6 +20,7 @@ from app.schemas import (
     SourceUpdate,
     Workspace,
     WorkspaceCreate,
+    WorkspaceUpdate,
     ResearchQuestionCreate,
 )
 from app.services.commands import help_text, interpret
@@ -99,6 +100,23 @@ def create_workspace(payload: WorkspaceCreate) -> Workspace:
 @app.get("/api/workspaces", response_model=list[Workspace])
 def list_workspaces() -> list[Workspace]:
     return [_workspace(row) for row in rows("SELECT * FROM workspaces ORDER BY id DESC")]
+
+
+@app.patch("/api/workspaces/{workspace_id}", response_model=Workspace)
+def update_workspace(workspace_id: int, payload: WorkspaceUpdate) -> Workspace:
+    workspace_rows = rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))
+    if not workspace_rows:
+        raise HTTPException(404, "Workspace not found")
+    changes = payload.model_dump(exclude_none=True)
+    if "topics" in changes:
+        changes["topics"] = "\n".join(normalise_topics(changes["topics"]))
+    if changes:
+        assignments = ", ".join(f"{key} = ?" for key in changes)
+        execute(
+            f"UPDATE workspaces SET {assignments} WHERE id = ?",
+            tuple([*changes.values(), workspace_id]),
+        )
+    return _workspace(rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))[0])
 
 
 @app.post("/api/workspaces/{workspace_id}/sources", response_model=Source, status_code=201)
