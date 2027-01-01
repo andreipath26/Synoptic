@@ -83,6 +83,16 @@ def test_source_catalog_and_transparent_source_discovery_api() -> None:
         body = discovery.json()
         assert body["candidates"][0]["source"]["id"] == "usgs-earthquakes"
         assert body["selection_policy"]["publisher_country_is_not_a_quality_score"] is True
+        filtered = client.get(
+            "/api/discover/sources",
+            params={"family": "research", "limit": 20},
+        )
+        assert filtered.status_code == 200
+        assert filtered.json()["candidates"]
+        assert all(
+            item["source"]["source_family"] == "research"
+            for item in filtered.json()["candidates"]
+        )
 
 
 def test_retry_policy_retries_transient_connector_failure() -> None:
