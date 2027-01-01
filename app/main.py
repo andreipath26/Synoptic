@@ -2,6 +2,8 @@ import asyncio
 from dataclasses import asdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
+import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -66,6 +68,38 @@ app = FastAPI(title="Synoptic", version="0.2.0", lifespan=lifespan)
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _acquire_collection_lock(workspace_id: int) -> str:
+    now = datetime.now(timezone.utc)
+    existing = rows("SELECT token, expires_at FROM collection_locks WHERE workspace_id = ?", (workspace_id,))
+    if existing:
+        try:
+            expires = datetime.fromisoformat(existing[0]["expires_at"])
+        except ValueError:
+            expires = now
+        if expires > now:
+            raise HTTPException(409, "This workspace is already being collected")
+    token = uuid.uuid4().hex
+    execute(
+        """INSERT OR REPLACE INTO collection_locks(workspace_id, token, acquired_at, expires_at)
+           VALUES (?, ?, ?, ?)""",
+        (workspace_id, token, now.isoformat(), (now + timedelta(minutes=15)).isoformat()),
+    )
+    return token
+
+
+def _release_collection_lock(workspace_id: int, token: str) -> None:
+    execute("DELETE FROM collection_locks WHERE workspace_id = ? AND token = ?", (workspace_id, token))
+
+
+def _health_event(workspace_id: int, source_id: int, run_id: int, status: str, checked_at: str, latency_ms: int, items_fetched: int = 0, error: str = "") -> None:
+    execute(
+        """INSERT INTO source_health_events
+           (workspace_id, source_id, ingestion_run_id, status, checked_at, latency_ms, items_fetched, error)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (workspace_id, source_id, run_id, status, checked_at, latency_ms, items_fetched, error[:500]),
+    )
 
 
 def _workspace(row) -> Workspace:
@@ -164,6 +198,12 @@ def add_source(workspace_id: int, payload: SourceCreate) -> Source:
         if "UNIQUE constraint" in str(exc):
             raise HTTPException(409, "This source is already in the workspace") from exc
         raise
+    execute(
+        """INSERT OR IGNORE INTO scheduled_jobs
+           (id, workspace_id, source_id, interval_minutes, next_run_at)
+           VALUES (?, ?, ?, ?, NULL)""",
+        (f"source:{source_id}", workspace_id, source_id, payload.refresh_interval_minutes),
+    )
     return _source(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0])
 
 
@@ -341,6 +381,7 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
         )
     else:
         source_rows = rows("SELECT * FROM sources WHERE workspace_id = ?", (workspace_id,))
+    lock_token = _acquire_collection_lock(workspace_id)
     run_id = execute("INSERT INTO ingestion_runs(workspace_id) VALUES (?)", (workspace_id,))
     inserted = 0
     fetched = 0
@@ -367,21 +408,25 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
 
     results = {}
     worker_count = max(1, min(len(source_rows), int(os.getenv("SYNOPTIC_SOURCE_CONCURRENCY", "8"))))
+    started = time.perf_counter()
     with ThreadPoolExecutor(max_workers=worker_count) as pool:
         pending = {pool.submit(collect, source): source for source in source_rows}
         for future in as_completed(pending):
             source = pending[future]
+            latency_ms = int((time.perf_counter() - started) * 1000)
             try:
-                results[source["id"]] = ("ok", *future.result())
+                results[source["id"]] = ("ok", *future.result(), latency_ms)
             except Exception as exc:
-                results[source["id"]] = ("error", exc)
+                results[source["id"]] = ("error", exc, latency_ms)
 
     for source in source_rows:
         result = results[source["id"]]
         if result[0] == "error":
             exc = result[1]
+            latency_ms = result[2]
             message = f"{source['name']}: {type(exc).__name__}: {exc}"
             errors.append(message[:500])
+            _health_event(workspace_id, source["id"], run_id, "failure", checked_at[source["id"]], latency_ms, error=message)
             execute(
                 """
                 UPDATE sources
@@ -391,10 +436,16 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
                 """,
                 (message[:500], _next_attempt(source), source["id"]),
             )
+            execute(
+                """UPDATE scheduled_jobs SET last_run_at = ?, last_status = ?, next_run_at = ?
+                   WHERE id = ?""",
+                (_now(), "failure", _next_attempt(source), f"source:{source['id']}"),
+            )
             continue
 
-        _, source_items, etag, last_modified, raw_payload = result
+        _, source_items, etag, last_modified, raw_payload, latency_ms = result
         fetched += len(source_items)
+        _health_event(workspace_id, source["id"], run_id, "success", checked_at[source["id"]], latency_ms, len(source_items))
         raw_hash = __import__("hashlib").sha256(raw_payload.encode("utf-8")).hexdigest()
         raw_observation_id = execute(
             """INSERT OR IGNORE INTO raw_observations
@@ -468,6 +519,11 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
             """,
             (checked_at[source["id"]], _next_attempt(source), source["id"]),
         )
+        execute(
+            """UPDATE scheduled_jobs SET last_run_at = ?, last_status = ?, next_run_at = ?
+               WHERE id = ?""",
+            (_now(), "success", _next_attempt(source), f"source:{source['id']}"),
+        )
 
     execute(
         """
@@ -478,6 +534,7 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
         """,
         (_now(), len(source_rows), fetched, inserted, "\n".join(errors), run_id),
     )
+    _release_collection_lock(workspace_id, lock_token)
     return IngestionResult(
         run_id=run_id,
         sources=len(source_rows),
@@ -516,6 +573,36 @@ def list_ingestion_runs(workspace_id: int, limit: int = Query(20, ge=1, le=100))
         """,
         (workspace_id, limit),
     )]
+
+
+@app.get("/api/workspaces/{workspace_id}/scheduler/jobs")
+def list_scheduler_jobs(workspace_id: int) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    return [dict(row) for row in rows(
+        "SELECT * FROM scheduled_jobs WHERE workspace_id = ? ORDER BY id", (workspace_id,)
+    )]
+
+
+@app.get("/api/workspaces/{workspace_id}/sources/{source_id}/health-history")
+def source_health_history(workspace_id: int, source_id: int, limit: int = Query(50, ge=1, le=500)) -> list[dict]:
+    if not rows("SELECT id FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id)):
+        raise HTTPException(404, "Source not found")
+    return [dict(row) for row in rows(
+        """SELECT * FROM source_health_events
+           WHERE workspace_id = ? AND source_id = ? ORDER BY id DESC LIMIT ?""",
+        (workspace_id, source_id, limit),
+    )]
+
+
+@app.post("/api/workspaces/{workspace_id}/sources/{source_id}/retry", response_model=IngestionResult)
+def retry_source(workspace_id: int, source_id: int) -> IngestionResult:
+    if not rows("SELECT id FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id)):
+        raise HTTPException(404, "Source not found")
+    now = _now()
+    execute("UPDATE sources SET next_attempt_at = ? WHERE id = ? AND workspace_id = ?", (now, source_id, workspace_id))
+    execute("UPDATE scheduled_jobs SET next_run_at = ?, last_status = 'manual_retry' WHERE id = ?", (now, f"source:{source_id}"))
+    return ingest_workspace(workspace_id, due_only=True)
 
 
 @app.get("/api/workspaces/{workspace_id}/items", response_model=list[Item])
