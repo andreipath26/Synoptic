@@ -770,3 +770,5 @@ The goal is a durable, inspectable, free-first information system—not a demo f
 - [LIVE_STREAMING.md](LIVE_STREAMING.md) — generic live streaming from any authorised provider.
 - [ACCESS_RESILIENCE.md](ACCESS_RESILIENCE.md) — alternate routes, remote collectors, and censorship resilience.
 - [WHISTLEBLOWING.md](WHISTLEBLOWING.md) — secure whistleblowing and tip-line mode.
+
+- [PLATFORM_COMPLETION_SPEC.md](PLATFORM_COMPLETION_SPEC.md) — universal search, multilingual support, geospatial and time-series analysis, APIs, mobile capture, governance, observability, recovery, accessibility, abuse prevention, packaging, and completion order.
