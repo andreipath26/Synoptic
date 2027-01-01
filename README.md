@@ -778,3 +778,24 @@ The goal is a durable, inspectable, free-first information system—not a demo f
 - [NON_CENSORSHIP_AND_USER_CONTROL.md](NON_CENSORSHIP_AND_USER_CONTROL.md) — unrestricted user-defined research scope, transparent ranking, source availability, and user-controlled filtering.
 
 - [PROFILE_ROADMAP.md](PROFILE_ROADMAP.md) — the complete operational profile library, profile combinations, and staged rollout roadmap.
+
+
+## Dashboard development
+
+The dashboard is a lightweight Preact/Vite application with three switchable workspace tabs:
+
+- Command Center;
+- Research Desk;
+- Modular World View.
+
+Run it locally:
+
+~~~bash
+cd frontend
+npm install
+npm run dev
+~~~
+
+The dashboard automatically assesses the browser and connection using available signals such as online state, connection quality, data-saver preference, device memory, CPU count, and viewport size. It reduces media and refresh traffic when resources are constrained and supports an offline shell through PWA caching.
+
+The production Docker image builds and serves the dashboard together with the FastAPI backend.
