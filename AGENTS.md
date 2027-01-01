@@ -23,3 +23,7 @@ Enabled sources are independent inputs. Synoptic must collect all enabled source
 - Preserve original evidence and make derived transformations explicit.
 - Keep the deployment lightweight and suitable for a headless server.
 - Do not add a provider, country, or editorial viewpoint as an unexplained global truth.
+
+## Roadmap authority
+
+For product scope, implementation order, dependencies, phase status, and completion gates, use [ROADMAP.md](ROADMAP.md). All future Synoptic work must reconcile against that file before implementation and update it when status changes.
