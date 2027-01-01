@@ -1211,3 +1211,25 @@ The most important next technical work is not another feed connector. It is the 
 6. multilingual discovery.
 
 Without that foundation, adding more providers only creates a larger, more opaque dashboard.
+
+
+## God’s Eye View architectural findings integrated
+
+The full God’s Eye View audit is now captured in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+The integration expands Synoptic’s plan in these areas:
+
+1. registered source manifests and normalized provider snapshots;
+2. typed deterministic tools with query/action separation;
+3. workflow/run/artifact lifecycle management;
+4. evidence, claims, entities, locations, contradictions, and provenance;
+5. geospatial translation from unstructured material to verified spatial waypoints;
+6. deterministic routing and reachability through OSRM/Valhalla-style adapters;
+7. transport-neutral voice command sessions;
+8. MCP as a canonical catalog adapter;
+9. constrained evidence packets for optional small-model synthesis;
+10. source licensing, privacy, security, provider budgets, and kill switches;
+11. resource adaptation for local hardware;
+12. layered deterministic and security testing.
+
+These are architectural patterns, not a requirement to copy God’s Eye View’s Cesium renderer, datasets, visual identity, cloud realtime voice, or provider-specific code.
