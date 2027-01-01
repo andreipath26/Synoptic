@@ -43,6 +43,7 @@ from app.services.entities import extract_entities, relationships_for_item
 from app.services.matching import match_topics, normalise_topics
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
+from app.services.local_files import MAX_FILE_BYTES, ingest_local_file
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -995,6 +996,68 @@ async def import_opml(workspace_id: int, file: UploadFile = File(...)) -> dict:
     return {"imported": imported, "skipped": skipped}
 
 
+@app.post("/api/workspaces/{workspace_id}/imports/file")
+async def import_file(workspace_id: int, file: UploadFile = File(...)) -> dict:
+    """Import one document or media file into the workspace and index it immediately."""
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    filename = Path(file.filename or "imported-file").name
+    if not filename or filename in {".", ".."}:
+        raise HTTPException(400, "A filename is required")
+    payload = await file.read(MAX_FILE_BYTES + 1)
+    if len(payload) > MAX_FILE_BYTES:
+        raise HTTPException(413, f"File exceeds the {MAX_FILE_BYTES} byte import limit")
+    import_dir = Path(os.getenv("SYNOPTIC_IMPORT_DIR", "synoptic-imports"))
+    import_dir.mkdir(parents=True, exist_ok=True)
+    stored = import_dir / f"{uuid.uuid4().hex[:12]}-{filename}"
+    stored.write_bytes(payload)
+    try:
+        source_items, metadata = ingest_local_file(stored)
+    except Exception as exc:
+        stored.unlink(missing_ok=True)
+        raise HTTPException(400, f"Could not ingest {filename}: {exc}") from exc
+
+    source_url = f"file://{stored.resolve()}"
+    suffix = stored.suffix.lower().lstrip(".") or "file"
+    source_id = execute(
+        """INSERT OR IGNORE INTO sources
+           (workspace_id, name, url, kind, source_category, source_family, data_role,
+            modality, access_mode, public_access, requires_api_key, license_notes)
+           VALUES (?, ?, ?, 'file', 'user_provided', 'other', 'evidence', ?, 'local', 0, 0, ?)""",
+        (workspace_id, filename, source_url,
+         "media" if suffix in {"mp4", "m4v", "webm", "mov", "mkv", "avi", "mp3", "m4a", "aac", "wav", "flac", "ogg", "oga", "opus"} else "document",
+         "Imported locally; license and provenance remain the user's responsibility."),
+    )
+    if not source_id:
+        source_id = rows("SELECT id FROM sources WHERE workspace_id = ? AND url = ?", (workspace_id, source_url))[0]["id"]
+    raw_hash = __import__("hashlib").sha256(payload).hexdigest()
+    raw_id = execute(
+        """INSERT OR IGNORE INTO raw_observations
+           (workspace_id, source_id, payload, content_hash) VALUES (?, ?, ?, ?)""",
+        (workspace_id, source_id, payload.decode("utf-8", errors="replace"), raw_hash),
+    )
+    if not raw_id:
+        raw_id = rows("SELECT id FROM raw_observations WHERE source_id = ? AND content_hash = ?", (source_id, raw_hash))[0]["id"]
+    inserted = 0
+    workspace = rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))[0]
+    with connect() as db:
+        for item in source_items:
+            matched = match_topics(item.title, item.summary, workspace["topics"].split("\n"))
+            cursor = db.execute(
+                """INSERT OR IGNORE INTO items
+                   (workspace_id, source_id, title, url, summary, published_at, content_hash, matched_topics, observation_type)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (workspace_id, source_id, item.title, item.url, item.summary, item.published_at,
+                 item.content_hash, "\n".join(matched), "media" if suffix in {"mp4", "m4v", "webm", "mov", "mkv", "avi", "mp3", "m4a", "aac", "wav", "flac", "ogg", "oga", "opus"} else "document"),
+            )
+            if cursor.rowcount > 0:
+                inserted += 1
+                item_id = db.execute("SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?", (workspace_id, item.content_hash)).fetchone()[0]
+                db.execute("INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)", (item_id, item.title, item.summary, "\n".join(matched), None, None, None))
+                db.execute("INSERT INTO provenance_records(workspace_id, item_id, raw_observation_id, transformation) VALUES (?, ?, ?, ?)", (workspace_id, item_id, raw_id, "local_file_normalisation"))
+    return {"filename": filename, "source_id": source_id, "items": len(source_items), "inserted": inserted, "metadata": metadata}
+
+
 def _xml_escape(value: str) -> str:
     from xml.sax.saxutils import escape
     return escape(str(value), {"'": "&apos;", '"': "&quot;"})
@@ -1005,4 +1068,3 @@ def _xml_escape(value: str) -> str:
 FRONTEND_DIST = Path(os.getenv("SYNOPTIC_FRONTEND_DIST", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
 if FRONTEND_DIST.exists():
     app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
-
