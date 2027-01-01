@@ -1233,3 +1233,183 @@ The integration expands Synoptic’s plan in these areas:
 12. layered deterministic and security testing.
 
 These are architectural patterns, not a requirement to copy God’s Eye View’s Cesium renderer, datasets, visual identity, cloud realtime voice, or provider-specific code.
+
+
+## War Monitor and strongest alternatives audit
+
+This section records the implementation-level findings from auditing War Monitor, World Monitor, Seldon Vault, and Mappit. The objective is selective architectural borrowing. Synoptic must remain usable with inference disabled.
+
+### Product separation
+
+| Product | Deterministic value | Model-dependent value | Synoptic decision |
+| --- | --- | --- | --- |
+| War Monitor | Source ingestion, event records, geocoding, category/status fields, source links, timelines, spatial layers, alerts, dossiers | Event classification, severity scoring, summaries, conflict threading, predictions, voice analyst | Borrow the event/evidence/verification/timeline/geospatial structure. Keep classification and summaries optional. Never let a model create unsupported facts or severity. |
+| World Monitor | Source registry, independent refreshes, REST/MCP/CLI/SDK surfaces, cached snapshots, health states, source attribution, country risk and infrastructure datasets | AI briefs, travel-risk drafts, enrichment and some scored indices | Borrow source manifests, provider health, structured API/MCP, cache tiers, attribution, and explicit source-dependent outputs. Treat scored indices as derived signals, not truth. |
+| World Monitor GDELT mode | GDELT ingestion, geocoded event grouping, time windows, source-specific merging, raw event research | AI pattern interpretation and summaries | Borrow GDELT as one connector only. Preserve raw GDELT lineage and mark its media-derived signals as unverified until independently corroborated. |
+| Seldon Vault | Public source collection, forecast archive, publication timestamps, source ratings, outcome records, Brier-score evaluation, source audit history | Multi-agent forecasts, Bayesian updates, skeptic/arbitration, causal narratives, long-horizon scenarios | Borrow forecast schemas, immutable publication snapshots, outcome evaluation, calibration metrics, and audit history. Keep forecasting outside the inference-free core and label it as optional analysis. |
+| Mappit | User-created pins, collections, overlays, imported datasets, comments, moderation, map sharing, spatial extent, private/public controls | Any assistant answers or AI-assisted map interpretation | Borrow collaborative map artifacts, explicit visibility, moderation, import/export, and geospatial provenance. Do not copy its hosted privacy model into Synoptic without workspace authorization and retention controls. |
+
+### Deterministic core requirements
+
+Synoptic must implement these without an LLM:
+
+1. registered source connectors with source-specific coverage, licence, retention, rate, and privacy policies;
+2. raw observations and immutable observation versions;
+3. event records with source links, timestamps, locations, categories, and verification state;
+4. source-lineage graphs so syndicated copies and translations do not count as independent corroboration;
+5. evidence fragments with exact URL, document position, timestamp, page, image region, or transcript interval;
+6. configurable corroboration rules;
+7. timelines and replay from stored observations;
+8. geocoding with ambiguity and confidence preserved;
+9. GeoJSON map artifacts and user-created annotations;
+10. alerts and geofences based on deterministic predicates;
+11. source health, freshness, partial-result, fallback, and failure states;
+12. REST, CLI, and MCP access to the same canonical tools;
+13. reproducible exports containing source, licence, retrieval time, transformation history, and uncertainty.
+
+### Model boundary
+
+Models may be enabled only after deterministic collection and evidence selection. A model may:
+
+- classify a bounded evidence packet;
+- propose event categories or entity links;
+- draft a short cited summary;
+- propose a research question;
+- generate a forecast as a clearly labelled hypothesis;
+- translate or normalize text when the original is retained.
+
+A model may not:
+
+- silently fetch unrestricted sources;
+- replace raw evidence;
+- turn repeated reporting into corroboration;
+- assign authoritative severity;
+- modify source records;
+- publish, alert, delete, or export without deterministic policy checks;
+- produce a route or safety conclusion without the routing and evidence engines;
+- make Synoptic unusable when the model is disabled.
+
+### Security and privacy controls
+
+Adopt the following controls:
+
+- fixed provider registry; never accept arbitrary upstream URLs;
+- per-provider HTTPS, redirect, MIME, size, timeout, concurrency, and cache policy;
+- server-only storage for credentials;
+- authenticated workspace APIs for non-local deployments;
+- explicit authorization interceptors on every tool and nested tool call;
+- audit records for source access, exports, alerts, MCP calls, voice commands, and confirmations;
+- consent and disclosure before external media, geocoding, routing, notifications, or cloud speech;
+- approximate-location minimization for geofences and alerts;
+- no default retention of raw voice audio;
+- redaction of sensitive coordinates and personal data in exports;
+- CSRF/origin protection and rate limits;
+- provider kill switches and spend limits;
+- source-specific data-subject removal/correction workflow;
+- separate security boundary for sensitive submissions.
+
+Same-site checks, an MCP key, or a public read-only endpoint are not authentication. Source failures must never be hidden by silently substituting another source.
+
+### Licensing and data governance
+
+Every connector and imported dataset needs a machine-readable licence record:
+
+- provider and endpoint;
+- licence/terms URL and review date;
+- attribution text;
+- raw-data redistribution status;
+- derivative-data status;
+- cache and retention limits;
+- commercial-use restrictions;
+- API-key requirements;
+- privacy/contact restrictions;
+- takedown/correction process;
+- source kill switch.
+
+Specific cautions:
+
+- War Monitor's site descriptions do not establish that its implementation or datasets are reusable.
+- World Monitor source code is AGPL-3.0-only; code reuse creates copyleft obligations. Its data sources retain their own provider terms, and the project distinguishes self-hosted credentials from hosted data access.
+- GDELT is an open research data source, but Synoptic must preserve its own attribution and usage conditions and must not present GDELT-derived media signals as ground truth.
+- Seldon Vault is described as proprietary; use its public API only under its terms and do not copy implementation or forecasts as if they were open source.
+- Mappit content, user submissions, map layers, and API responses require separate terms review; hosted availability does not grant redistribution rights.
+- Liveuamap may be used as a research reference or licensed connector only after its API/content terms are accepted; third-party social content remains governed by its original source terms.
+
+### Geospatial integration
+
+Borrow the following patterns:
+
+- event-to-location extraction with explicit resolution status;
+- point, line, polygon, corridor, and uncertainty geometry;
+- source-backed coordinates and geocoder provenance;
+- independent location mentions and conflict detection;
+- time-valid geometry;
+- deterministic GeoJSON artifacts;
+- replayable timelines;
+- geofences and alert predicates;
+- OSRM/Valhalla-style routing behind a provider interface;
+- reachability and affected-area analysis;
+- map layers for sources, events, claims, and uncertainty.
+
+A geocoded point is not a verified event. A route is not a safety conclusion. Synoptic must carry uncertainty and source coverage into every spatial result.
+
+### Voice integration
+
+Borrow the product pattern of a voice intelligence briefing, but implement it as a deterministic command surface first:
+
+- push-to-talk;
+- visible transcript;
+- language and recognition-provider metadata;
+- command grammar and aliases;
+- explicit command preview;
+- same tool catalog as text, API, and MCP;
+- cancellation and stale-session protection;
+- confirmation for exports, notifications, external requests, credential changes, and destructive operations;
+- optional local whisper.cpp or browser/system speech recognition;
+- optional text-to-speech;
+- no default audio retention.
+
+A spoken command must be stored as an input event linked to its normalized command, tool run, evidence, and output. Voice must work when all LLM features are disabled.
+
+### MCP integration
+
+Implement MCP as a thin adapter around Synoptic's canonical catalog. Expose:
+
+- source health and coverage;
+- observation search;
+- evidence lookup;
+- entity/location/timeline queries;
+- provenance tracing;
+- research workflow status;
+- report export with permission checks;
+- map artifact retrieval.
+
+Use loopback-only MCP by default for local installs. Remote MCP requires authentication, workspace authorization, rate limits, audit logging, request-size limits, cancellation on disconnect, and explicit data-export permissions. Do not expose private evidence through a public read-only MCP endpoint.
+
+### Resource and deployment profile
+
+Default Synoptic must remain lightweight:
+
+- FastAPI, Preact, SQLite, FTS5, scheduler, and deterministic connectors;
+- lazy source activation;
+- bounded queues and per-provider budgets;
+- incremental ingestion;
+- cache tiers with explicit freshness;
+- low-bandwidth and offline modes;
+- optional MapLibre/GeoJSON map layer;
+- optional workers for OCR, transcription, translation, and routing.
+
+Do not make Cesium, Redis, Postgres, OpenSearch, cloud speech, a GPU, an LLM, ACLED credentials, or a single commercial API mandatory. Add external services only as capability packs.
+
+### Required roadmap work
+
+1. Add source_manifests, source_lineage, observation_versions, evidence_fragments, event_records, verification_states, and forecast_records tables.
+2. Add deterministic event categorization, severity rules, corroboration rules, timeline replay, geofence predicates, and correction workflows.
+3. Add source-specific health/freshness/fallback envelopes and provider budgets.
+4. Add canonical tool catalog with REST, CLI, voice, internal workflow, and MCP surfaces.
+5. Add a research-run ledger preserving every source success, failure, fallback, transformation, and output artifact.
+6. Add geospatial extraction, ambiguity handling, GeoJSON artifacts, OSRM/Valhalla adapters, and route/reachability uncertainty.
+7. Add collaborative map artifacts with private/public workspace visibility and moderation.
+8. Add optional forecast records with publication-time probability, horizon, methodology, source packet, outcome definition, resolution time, and Brier score; never mix forecasts with observed facts.
+9. Add voice-session records and deterministic command execution.
+10. Add security, privacy, licensing, resource, and negative-path tests for every connector and surface.
