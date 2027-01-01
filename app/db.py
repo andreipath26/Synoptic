@@ -106,6 +106,28 @@ def init_db() -> None:
                 items_inserted INTEGER NOT NULL DEFAULT 0,
                 errors TEXT NOT NULL DEFAULT ''
             );
+
+            CREATE TABLE IF NOT EXISTS raw_observations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                ingestion_run_id INTEGER REFERENCES ingestion_runs(id) ON DELETE SET NULL,
+                payload TEXT NOT NULL,
+                content_hash TEXT NOT NULL,
+                collected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                parser_version TEXT NOT NULL DEFAULT 'synoptic-0.2',
+                complete INTEGER NOT NULL DEFAULT 1,
+                UNIQUE(source_id, content_hash)
+            );
+
+            CREATE TABLE IF NOT EXISTS provenance_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                raw_observation_id INTEGER REFERENCES raw_observations(id) ON DELETE SET NULL,
+                transformation TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
             """
         )
         _ensure_column(db, "sources", "last_checked_at", "TEXT")
