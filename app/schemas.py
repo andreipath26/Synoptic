@@ -26,7 +26,7 @@ class Workspace(BaseModel):
 class SourceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     url: HttpUrl
-    kind: Literal["rss", "webpage", "gdelt", "google_news"] = "rss"
+    kind: Literal["rss", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "json_api"] = "rss"
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
@@ -38,7 +38,7 @@ class SourceCreate(BaseModel):
 class SourceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     url: HttpUrl | None = None
-    kind: Literal["rss", "webpage", "gdelt", "google_news"] | None = None
+    kind: Literal["rss", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "json_api"] | None = None
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] | None = None
     languages: list[str] | None = None
