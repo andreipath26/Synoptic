@@ -68,9 +68,9 @@ jobs:
         run: |
           test -s synoptic_0.1.0_all.deb
           dpkg-deb --info synoptic_0.1.0_all.deb
-          dpkg-deb --contents synoptic_0.1.0_all.deb >/dev/null
-          dpkg-deb --contents synoptic_0.1.0_all.deb | grep -q "./usr/bin/synoptic"
-          dpkg-deb --contents synoptic_0.1.0_all.deb | grep -q "./usr/lib/synoptic/frontend-dist/"
+          dpkg-deb --contents synoptic_0.1.0_all.deb > deb-contents.txt
+          grep -q "./usr/bin/synoptic" deb-contents.txt
+          grep -q "./usr/lib/synoptic/frontend-dist/" deb-contents.txt
 
       - name: Upload Debian package
         uses: actions/upload-artifact@v4
