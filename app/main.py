@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.db import connect, execute, init_db, rows
 from app.schemas import (
@@ -260,3 +262,10 @@ def export_workspace(workspace_id: int) -> JSONResponse:
             (workspace_id,),
         )],
     })
+
+
+# The production image includes the lightweight frontend. Keeping this optional
+# lets the API remain usable during backend-only development and testing.
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+if FRONTEND_DIST.exists():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")

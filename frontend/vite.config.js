@@ -1,0 +1,15 @@
+import { defineConfig } from 'vite'
+import preact from '@preact/preset-vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  plugins: [
+    preact(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      manifest: { name: 'Synoptic', short_name: 'Synoptic', description: 'See what matters.', theme_color: '#0a1017', background_color: '#0a1017', display: 'standalone', start_url: '/' },
+      workbox: { navigateFallback: '/index.html', globPatterns: ['**/*.{js,css,html,svg}'] },
+    }),
+  ],
+  server: { port: 5173 },
+})

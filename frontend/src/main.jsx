@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'preact/hooks'
+import { render } from 'preact'
+import './styles.css'
+
+const demoItems = [
+  { source: 'BriefingComputer', time: '12 min ago', title: 'Critical RCE flaw in popular file transfer tool exploited in the wild', text: 'Researchers report active exploitation of a newly disclosed remote code execution vulnerability.', tags: ['Vulnerability', 'Exploitation', 'File Transfer'], priority: 'Important', icon: '▣' },
+  { source: 'The Record', time: '41 min ago', title: 'New malware campaign targets remote access infrastructure', text: 'A new campaign delivers a modular backdoor targeting remote access systems, with overlaps in tactics and tooling.', tags: ['Malware', 'Threat Actor', 'Remote Access'], priority: 'High', icon: '◈' },
+  { source: 'CISA', time: '1 hr ago', title: 'Advisory updated for previously reported authentication bypass', text: 'Additional affected versions and mitigation guidance were added to the advisory.', tags: ['Advisory', 'Authentication', 'Mitigation'], priority: 'Normal', icon: '◇' },
+  { source: 'GitHub Security', time: '2 hr ago', title: 'Maintainers publish a security release for a widely used package', text: 'The release includes a patch, migration notes, and a new disclosure timeline.', tags: ['Release', 'Open Source'], priority: 'Normal', icon: '⌘' },
+]
+
+const demoSources = [
+  ['BriefingComputer', 'News', 'Healthy'], ['The Record', 'News', 'Healthy'], ['CISA', 'Official', 'Healthy'], ['GitHub Security', 'Repository', 'Healthy'], ['OISNTdefender', 'Social', 'Degraded']
+]
+
+function Icon({ children }) { return <span className="icon" aria-hidden="true">{children}</span> }
+
+function Metric({ value, label, tone, delta }) {
+  return <div className="metric">
+    <div className={`metric-icon ${tone}`}><Icon>{tone === 'cyan' ? '▤' : tone === 'amber' ? '△' : tone === 'green' ? '✓' : '↻'}</Icon></div>
+    <div><strong>{value}</strong><span>{label}</span></div>
+    <em>{delta}</em>
+  </div>
+}
+
+function Priority({ value }) { return <span className={`priority ${value.toLowerCase()}`}>{value}</span> }
+
+function ActivityCard({ item }) {
+  return <article className="activity-card">
+    <div className="thumb"><span>{item.icon}</span></div>
+    <div className="activity-body">
+      <div className="source-line"><b>{item.source}</b><span>•</span><span>{item.time}</span></div>
+      <div className="activity-title-row"><h3>{item.title}</h3><Priority value={item.priority} /></div>
+      <p>{item.text}</p>
+      <div className="tag-row">{item.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>
+      <div className="item-actions"><button>▤ Evidence (4)</button><button>↗ Original link</button><button className="bookmark">♡</button></div>
+    </div>
+  </article>
+}
+
+function SourceHealth() {
+  return <section className="panel source-health">
+    <header><h2>Source health</h2><button className="text-button">View sources →</button></header>
+    <div className="health-summary"><span className="health-ring">98%</span><div><b>18 sources healthy</b><small>Last checked 2 min ago</small></div></div>
+    <div className="health-list">{demoSources.map(([name, type, status]) => <div className="health-row" key={name}><span className={`status-dot ${status.toLowerCase()}`} /><div><b>{name}</b><small>{type}</small></div><span className="health-state">{status}</span></div>)}</div>
+  </section>
+}
+
+function ChangedPanel() {
+  return <section className="panel changed-panel">
+    <header><h2>What changed</h2><button className="text-button">View all →</button></header>
+    {[['+', '3 new items in', 'Vulnerability'], ['↻', '2 updated items in', 'Threat Actor'], ['+', '1 new item in', 'Malware'], ['↻', '1 updated item in', 'Advisory']].map(([symbol, text, topic]) => <div className="changed-row" key={topic}><span>{symbol}</span><p>{text} <b>{topic}</b></p></div>)}
+  </section>
+}
+
+function TopicActivity() {
+  const bars = [['Vulnerability', 92, '18'], ['Malware', 65, '11'], ['Threat Actor', 43, '7'], ['Advisory', 32, '5'], ['Other', 19, '3']]
+  return <section className="panel topic-panel">
+    <header><h2>Topic activity</h2><button className="select-button">Last 7 days⌄</button></header>
+    <div className="bars">{bars.map(([name, width, count]) => <div className="bar-row" key={name}><span>{name}</span><div><i style={{ width: `${width}%` }} /></div><b>{count}</b></div>)}</div>
+  </section>
+}
+
+function LivePanel() {
+  return <section className="panel live-panel">
+    <header><h2>Live sources</h2><span className="live-dot"><i /> Live</span></header>
+    <div className="live-preview"><span className="live-badge">LIVE</span><div className="play">▶</div><div className="live-caption"><b>Global news and analysis</b><small>Official source · Open live page ↗</small></div></div>
+    <div className="live-footer"><span>Audio available</span><button>Switch source</button></div>
+  </section>
+}
+
+function Timeline() {
+  return <section className="panel timeline-panel">
+    <header><h2>Timeline — key developments</h2><div className="segmented"><button className="active">24h</button><button>3d</button><button>7d</button><button>30d</button></div></header>
+    <div className="timeline"><div className="timeline-line" />{[['08:00','Initial report'],['10:41','Advisory updated'],['12:07','New campaign'],['14:26','Exploit reported'],['16:00','Latest activity']].map(([time,label], i) => <div className={`timeline-event e${i}`} key={time}><span className="timeline-dot" /><small>{time}</small><b>{label}</b></div>)}</div>
+  </section>
+}
+
+function Sidebar({ mode, setMode }) {
+  const items = [['⌂', 'Overview'], ['⌁', 'Timeline'], ['▤', 'Sources'], ['♧', 'Entities'], ['▱', 'Saved views'], ['♧', 'Alerts'], ['⚙', 'Settings']]
+  return <aside className="sidebar">
+    <div className="brand"><span className="brand-mark">◇</span><b>Synoptic</b></div>
+    <div className="workspace-select"><span className="workspace-mark">◇</span><div><b>Open Source Security</b><small>Workspace</small></div><span>⌄</span></div>
+    <nav>{items.map(([icon, label]) => <button className={label === 'Overview' ? 'active' : ''} key={label} onClick={() => label === 'Overview' && setMode('world')}><Icon>{icon}</Icon>{label}{label === 'Alerts' && <span className="nav-count">12</span>}</button>)}</nav>
+    <div className="sidebar-section"><small>WORKSPACES</small><button><span className="workspace-bullet cyan" />Global Security</button><button><span className="workspace-bullet purple" />Tech & AI</button><button><span className="workspace-bullet amber" />Energy</button><button><span className="workspace-bullet green" />Supply Chain</button></div>
+    <button className="add-source"><span>＋</span> Add source</button>
+    <div className="sidebar-bottom"><span className="status-dot healthy" /><span>System operational</span><small>v0.1.0</small></div>
+  </aside>
+}
+
+function Header({ mode, setMode, onUpdate, syncing, runtime }) {
+  return <>
+    <header className="topbar"><div className="search"><Icon>⌕</Icon><input placeholder="Search sources, topics, entities…" /><kbd>⌘ K</kbd></div><div className="top-actions"><span className={`runtime-badge ${runtime.mode}`} title={runtime.reason}>{runtime.label}</span><span className="synced"><i /> Synced 2 min ago</span><button aria-label="Notifications">♧<span className="notification-dot" /></button><button className="avatar">AR</button><span>⌄</span></div></header>
+    <div className="workspace-head"><div><div className="eyebrow">USER-DEFINED MONITORING WORKSPACE</div><h1>Open Source Security</h1><p>See what matters across your selected sources.</p></div><div className="workspace-actions"><button className="secondary">☷ Edit layout</button><button className="primary" onClick={onUpdate}>{syncing ? '↻ Updating…' : '↻ Run update'}</button></div></div>
+    <div className="mode-tabs" role="tablist">{[['command','Command Center','Maximum awareness'],['research','Research Desk','Evidence and analysis'],['world','World View','Flexible overview']].map(([key, label, hint]) => <button key={key} className={mode === key ? 'active' : ''} onClick={() => setMode(key)} role="tab" aria-selected={mode === key}><b>{label}</b><small>{hint}</small></button>)}</div>
+  </>
+}
+
+function WorldView({ items }) {
+  return <main className="dashboard-grid world-grid">
+    <div className="metrics"><Metric value="42" label="New" tone="cyan" delta="+6" /><Metric value="8" label="Important" tone="amber" delta="+3" /><Metric value="5" label="Changes" tone="cyan" delta="+2" /><Metric value="18" label="Sources healthy" tone="green" delta="98%" /></div>
+    <section className="panel activity-panel"><header><h2>Latest activity</h2><div className="filters"><button>All topics⌄</button><button>All priorities⌄</button><button>•••</button></div></header><div>{items.map((item, index) => <ActivityCard item={item} key={index} />)}</div><button className="load-more">Load more activity ↓</button></section>
+    <div className="right-rail"><ChangedPanel /><TopicActivity /><LivePanel /><SourceHealth /></div>
+    <Timeline />
+  </main>
+}
+
+function CommandCenter({ items }) {
+  return <main className="dashboard-grid command-grid"><div className="metrics"><Metric value="48" label="Tracked topics" tone="cyan" delta="+6" /><Metric value="12" label="Active alerts" tone="amber" delta="+3" /><Metric value="1,284" label="Live observations" tone="cyan" delta="98%" /><Metric value="6,430" label="New items (24h)" tone="green" delta="+14%" /></div><section className="panel activity-panel command-stream"><header><h2>Evidence stream</h2><div className="filters"><button className="active-filter">All</button><button>News</button><button>OSINT</button><button>Gov</button><button>Docs</button></div></header>{items.slice(0, 3).map((item, index) => <ActivityCard item={item} key={index} />)}</section><section className="panel alert-queue"><header><h2>Event / alert queue</h2><span className="queue-count">12 new</span></header>{[['High','Escalation reported near tracked region','8m ago'],['High','Additional activity requires review','17m ago'],['Med','Transport disruption detected','26m ago'],['Low','Large public event announced','54m ago']].map(([p,t,time]) => <div className="queue-row" key={t}><Priority value={p === 'Med' ? 'Medium' : p} /><div><b>{t}</b><small>{time}</small></div></div>)}<button className="text-button queue-link">View all alerts →</button></section><Timeline /><SourceHealth /></main>
+}
+
+function ResearchDesk({ items }) {
+  return <main className="research-layout"><aside className="research-tree panel"><header><h2>Projects</h2><button>＋</button></header>{['Open Source Security','Key questions','Claims','Evidence','Timeline','Notes','Drafts','Exports'].map((x,i) => <button className={i === 1 ? 'selected' : ''} key={x}>{i === 0 ? '▾ ' : '◻ '}{x}</button>)}<button className="new-project">＋ New project</button></aside><section className="research-main"><div className="crumbs">Open Source Security <span>›</span> Key questions</div><div className="research-title"><div><span className="pill">Research</span><h2>What changed across the tracked security landscape?</h2><small>Updated 14:37 UTC · 24 sources · 7 collaborators</small></div><button className="secondary">☆</button></div><div className="research-tabs"><button className="active">Analysis</button><button>Evidence (24)</button><button>Citations (24)</button><button>Timeline</button><button>Notes (7)</button></div><section className="answer-card panel"><div className="answer-label">WORKING ANSWER</div><p>Recent activity is concentrated around vulnerability disclosures and changes to remote-access tooling. The strongest signal is supported by multiple independent technical sources, while two claims remain unconfirmed.</p><div className="citation-row"><span>▤ Supported by 12 sources</span><span>◌ 2 unresolved claims</span><button className="text-button">Inspect evidence →</button></div></section><section className="panel evidence-panel"><header><h2>Evidence</h2><button className="text-button">+ Add evidence</button></header>{items.slice(0,3).map((item,i) => <div className="evidence-row" key={i}><div className="evidence-icon">{item.icon}</div><div><b>{item.title}</b><small>{item.source} · {item.time}</small></div><span className="tag">{item.tags[0]}</span></div>)}</section></section><aside className="source-inspector panel"><header><h2>Source inspector</h2><button>•••</button></header><div className="inspector-image">◇</div><h3>Evidence provenance</h3><div className="provenance"><p><span className="status-dot healthy" />Source verified</p><p><span className="status-dot healthy" />First seen: 13:52 UTC</p><p><span className="status-dot degraded" />Updated: 14:35 UTC</p></div><h3>Reliability</h3><div className="reliability"><b>High</b><span>Independent technical source</span></div><button className="primary full">Open full source ↗</button></aside></main>
+}
+
+function App() {
+  const [mode, setMode] = useState('world')
+  const [items, setItems] = useState(demoItems)
+  const [syncing, setSyncing] = useState(false)
+  const [runtime, setRuntime] = useState({ mode: 'adaptive', label: 'Adaptive', reason: 'Assessing this device and connection' })
+  const update = async () => { setSyncing(true); try { const response = await fetch('/api/workspaces/1/items'); if (response.ok) { const data = await response.json(); if (data.length) setItems(data.map(item => ({ ...item, source: `Source ${item.source_id}`, time: item.collected_at, tags: item.matched_topics, priority: 'Normal', icon: '◇' }))) } } catch { /* Demo data keeps the dashboard usable without the API. */ } finally { setTimeout(() => setSyncing(false), 500) } }
+  useEffect(() => { document.title = `Synoptic — ${mode === 'world' ? 'World View' : mode === 'command' ? 'Command Center' : 'Research Desk'}` }, [mode])
+  useEffect(() => {
+    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection
+    const memory = navigator.deviceMemory || 8
+    const cores = navigator.hardwareConcurrency || 4
+    const slowNetwork = connection && (connection.saveData || ['slow-2g', '2g'].includes(connection.effectiveType))
+    const constrainedDevice = memory <= 2 || cores <= 2 || window.innerWidth < 760
+    if (navigator.onLine === false) setRuntime({ mode: 'offline', label: 'Offline cache', reason: 'No network connection; using cached and local data' })
+    else if (slowNetwork || constrainedDevice) setRuntime({ mode: 'lite', label: 'Adaptive lite', reason: 'Reduced media and refresh frequency based on available resources' })
+    else setRuntime({ mode: 'full', label: 'Adaptive full', reason: 'Device and network support full presentation mode' })
+  }, [])
+  return <div className={`app-shell runtime-${runtime.mode}`}><Sidebar mode={mode} setMode={setMode} /><div className="main-shell"><Header mode={mode} setMode={setMode} onUpdate={update} syncing={syncing} runtime={runtime} />{runtime.mode !== 'full' && runtime.mode !== 'adaptive' && <div className="runtime-banner">{runtime.mode === 'offline' ? 'Offline mode: showing cached material and queuing updates.' : 'Adaptive mode: reducing media, animation, and refresh traffic for this device or connection.'}</div>}{mode === 'world' && <WorldView items={items} />}{mode === 'command' && <CommandCenter items={items} />}{mode === 'research' && <ResearchDesk items={items} />}</div></div>
+}
+
+render(<App />, document.getElementById('root'))
