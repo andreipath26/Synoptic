@@ -1,16 +1,31 @@
-from fastapi import FastAPI, HTTPException
+from datetime import datetime, timezone
 
-from app.db import execute, init_db, rows
-from app.schemas import Item, Source, SourceCreate, Workspace, WorkspaceCreate
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import JSONResponse
+
+from app.db import connect, execute, init_db, rows
+from app.schemas import (
+    IngestionResult,
+    Item,
+    Source,
+    SourceCreate,
+    Workspace,
+    WorkspaceCreate,
+)
 from app.services.matching import match_topics, normalise_topics
 from app.services.rss import fetch_feed
+from app.services.web import fetch_webpage
 
-app = FastAPI(title="Synoptic", version="0.1.0")
+app = FastAPI(title="Synoptic", version="0.2.0")
 
 
 @app.on_event("startup")
 def startup() -> None:
     init_db()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _workspace(row) -> Workspace:
@@ -23,9 +38,27 @@ def _workspace(row) -> Workspace:
     )
 
 
+def _source(row) -> Source:
+    return Source(**dict(row))
+
+
+def _item(row) -> Item:
+    return Item(
+        id=row["id"],
+        workspace_id=row["workspace_id"],
+        source_id=row["source_id"],
+        title=row["title"],
+        url=row["url"],
+        summary=row["summary"],
+        published_at=row["published_at"],
+        matched_topics=[topic for topic in row["matched_topics"].split("\\n") if topic],
+        collected_at=row["collected_at"],
+    )
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "synoptic"}
+    return {"status": "ok", "service": "synoptic", "version": "0.2.0"}
 
 
 @app.post("/api/workspaces", response_model=Workspace, status_code=201)
@@ -49,72 +82,181 @@ def add_source(workspace_id: int, payload: SourceCreate) -> Source:
         raise HTTPException(404, "Workspace not found")
     try:
         source_id = execute(
-            "INSERT INTO sources(workspace_id, name, url) VALUES (?, ?, ?)",
-            (workspace_id, payload.name.strip(), str(payload.url)),
+            "INSERT INTO sources(workspace_id, name, url, kind) VALUES (?, ?, ?, ?)",
+            (workspace_id, payload.name.strip(), str(payload.url), payload.kind),
         )
     except Exception as exc:
         if "UNIQUE constraint" in str(exc):
             raise HTTPException(409, "This source is already in the workspace") from exc
         raise
-    return Source(**dict(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0]))
+    return _source(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0])
 
 
 @app.get("/api/workspaces/{workspace_id}/sources", response_model=list[Source])
 def list_sources(workspace_id: int) -> list[Source]:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
         raise HTTPException(404, "Workspace not found")
-    return [Source(**dict(row)) for row in rows(
-        "SELECT * FROM sources WHERE workspace_id = ? ORDER BY id DESC", (workspace_id,)
+    return [
+        _source(row)
+        for row in rows(
+            "SELECT * FROM sources WHERE workspace_id = ? ORDER BY id DESC", (workspace_id,)
+        )
+    ]
+
+
+@app.get("/api/workspaces/{workspace_id}/sources/health")
+def source_health(workspace_id: int) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    return [dict(row) for row in rows(
+        """
+        SELECT id, name, url, kind, last_checked_at, last_success_at,
+               last_error, consecutive_failures
+        FROM sources WHERE workspace_id = ? ORDER BY name
+        """,
+        (workspace_id,),
     )]
 
 
-@app.post("/api/workspaces/{workspace_id}/ingest")
-def ingest_workspace(workspace_id: int) -> dict[str, int]:
+@app.post("/api/workspaces/{workspace_id}/ingest", response_model=IngestionResult)
+def ingest_workspace(workspace_id: int) -> IngestionResult:
     workspace_rows = rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))
     if not workspace_rows:
         raise HTTPException(404, "Workspace not found")
+
     workspace = workspace_rows[0]
     source_rows = rows("SELECT * FROM sources WHERE workspace_id = ?", (workspace_id,))
+    run_id = execute("INSERT INTO ingestion_runs(workspace_id) VALUES (?)", (workspace_id,))
     inserted = 0
     fetched = 0
+    errors: list[str] = []
+
     for source in source_rows:
-        feed_items = fetch_feed(source["url"])
-        fetched += len(feed_items)
-        for item in feed_items:
-            matched = match_topics(item.title, item.summary, workspace["topics"].split("\\n"))
-            if not matched and workspace["topics"].strip():
-                continue
-            with __import__("app.db", fromlist=["connect"]).connect() as db:
-                cursor = db.execute(
-                    """
-                    INSERT OR IGNORE INTO items
-                    (workspace_id, source_id, title, url, summary, published_at, content_hash, matched_topics)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        workspace_id, source["id"], item.title, item.url, item.summary,
-                        item.published_at, item.content_hash, "\\n".join(matched),
-                    ),
-                )
-                inserted += int(cursor.rowcount > 0)
-    return {"sources": len(source_rows), "fetched": fetched, "inserted": inserted}
+        checked_at = _now()
+        execute("UPDATE sources SET last_checked_at = ? WHERE id = ?", (checked_at, source["id"]))
+        try:
+            if source["kind"] == "webpage":
+                source_items = [fetch_webpage(source["url"])]
+            else:
+                source_items = fetch_feed(source["url"])
+            fetched += len(source_items)
+
+            with connect() as db:
+                for item in source_items:
+                    matched = match_topics(
+                        item.title, item.summary, workspace["topics"].split("\\n")
+                    )
+                    if not matched and workspace["topics"].strip():
+                        continue
+                    cursor = db.execute(
+                        """
+                        INSERT OR IGNORE INTO items
+                        (workspace_id, source_id, title, url, summary, published_at,
+                         content_hash, matched_topics)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            workspace_id, source["id"], item.title, item.url, item.summary,
+                            item.published_at, item.content_hash, "\\n".join(matched),
+                        ),
+                    )
+                    inserted += int(cursor.rowcount > 0)
+
+            execute(
+                """
+                UPDATE sources
+                SET last_success_at = ?, last_error = NULL, consecutive_failures = 0
+                WHERE id = ?
+                """,
+                (checked_at, source["id"]),
+            )
+        except Exception as exc:
+            message = f"{source['name']}: {type(exc).__name__}: {exc}"
+            errors.append(message[:500])
+            execute(
+                """
+                UPDATE sources
+                SET last_error = ?, consecutive_failures = consecutive_failures + 1
+                WHERE id = ?
+                """,
+                (message[:500], source["id"]),
+            )
+
+    execute(
+        """
+        UPDATE ingestion_runs
+        SET finished_at = ?, sources_seen = ?, items_fetched = ?,
+            items_inserted = ?, errors = ?
+        WHERE id = ?
+        """,
+        (_now(), len(source_rows), fetched, inserted, "\\n".join(errors), run_id),
+    )
+    return IngestionResult(
+        run_id=run_id,
+        sources=len(source_rows),
+        fetched=fetched,
+        inserted=inserted,
+        errors=errors,
+    )
+
+
+@app.get("/api/workspaces/{workspace_id}/ingestion-runs")
+def list_ingestion_runs(workspace_id: int, limit: int = Query(20, ge=1, le=100)) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    return [dict(row) for row in rows(
+        """
+        SELECT * FROM ingestion_runs
+        WHERE workspace_id = ? ORDER BY id DESC LIMIT ?
+        """,
+        (workspace_id, limit),
+    )]
 
 
 @app.get("/api/workspaces/{workspace_id}/items", response_model=list[Item])
-def list_items(workspace_id: int, limit: int = 100) -> list[Item]:
+def list_items(
+    workspace_id: int,
+    limit: int = Query(100, ge=1, le=500),
+    q: str | None = None,
+    source_id: int | None = None,
+    topic: str | None = None,
+) -> list[Item]:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
         raise HTTPException(404, "Workspace not found")
-    limit = max(1, min(limit, 500))
-    result = []
-    for row in rows(
-        "SELECT * FROM items WHERE workspace_id = ? ORDER BY collected_at DESC LIMIT ?",
-        (workspace_id, limit),
-    ):
-        result.append(Item(
-            id=row["id"], workspace_id=row["workspace_id"], source_id=row["source_id"],
-            title=row["title"], url=row["url"], summary=row["summary"],
-            published_at=row["published_at"],
-            matched_topics=[topic for topic in row["matched_topics"].split("\\n") if topic],
-            collected_at=row["collected_at"],
-        ))
-    return result
+
+    conditions = ["workspace_id = ?"]
+    params: list = [workspace_id]
+    if q:
+        conditions.append("(title LIKE ? OR summary LIKE ?)")
+        term = f"%{q}%"
+        params.extend([term, term])
+    if source_id is not None:
+        conditions.append("source_id = ?")
+        params.append(source_id)
+    if topic:
+        conditions.append("matched_topics LIKE ?")
+        params.append(f"%{topic.lower()}%")
+
+    query = (
+        "SELECT * FROM items WHERE " + " AND ".join(conditions)
+        + " ORDER BY collected_at DESC LIMIT ?"
+    )
+    params.append(limit)
+    return [_item(row) for row in rows(query, tuple(params))]
+
+
+@app.get("/api/workspaces/{workspace_id}/export")
+def export_workspace(workspace_id: int) -> JSONResponse:
+    workspace_rows = rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))
+    if not workspace_rows:
+        raise HTTPException(404, "Workspace not found")
+    return JSONResponse({
+        "workspace": _workspace(workspace_rows[0]).model_dump(),
+        "sources": [dict(row) for row in rows(
+            "SELECT * FROM sources WHERE workspace_id = ? ORDER BY id", (workspace_id,)
+        )],
+        "items": [_item(row).model_dump() for row in rows(
+            "SELECT * FROM items WHERE workspace_id = ? ORDER BY collected_at DESC",
+            (workspace_id,),
+        )],
+    })
