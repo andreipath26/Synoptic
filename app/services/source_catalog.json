@@ -34,7 +34,8 @@
         "global events",
         "world events",
         "international developments"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "reliefweb-updates",
@@ -67,7 +68,8 @@
         "humanitarian situation",
         "disaster response",
         "relief updates"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "gdacs-alerts",
@@ -101,7 +103,8 @@
         "global disasters",
         "natural hazards",
         "emergency alerts"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "usgs-earthquakes",
@@ -134,7 +137,8 @@
         "earthquakes",
         "seismic activity",
         "earthquake alerts"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "nasa-firms",
@@ -168,7 +172,8 @@
         "wildfires",
         "active fires",
         "fire monitoring"
-      ]
+      ],
+      "default_enabled": false
     },
     {
       "id": "who-disease-outbreak-news",
@@ -201,7 +206,8 @@
         "disease outbreak",
         "public health",
         "epidemic updates"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "un-news-multilingual",
@@ -239,7 +245,8 @@
         "world news",
         "international affairs",
         "united nations"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "aljazeera-world",
@@ -278,7 +285,8 @@
         "world news",
         "middle east news",
         "arabic international news"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "dw-world",
@@ -321,7 +329,8 @@
         "world news",
         "europe news",
         "multilingual international news"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "france24-world",
@@ -361,7 +370,8 @@
         "world news",
         "francophone news",
         "africa news"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "nhk-world",
@@ -397,7 +407,8 @@
         "Japan news",
         "east Asia news",
         "Japanese news"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "cna-asia",
@@ -434,7 +445,8 @@
         "Southeast Asia news",
         "Singapore news",
         "ASEAN news"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "africanews",
@@ -468,7 +480,8 @@
         "Africa news",
         "African news",
         "Sahel news"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "sabc-news",
@@ -501,7 +514,8 @@
       "discovery_queries": [
         "South Africa news",
         "southern Africa news"
-      ]
+      ],
+      "default_enabled": false
     },
     {
       "id": "trt-world",
@@ -539,7 +553,8 @@
         "Turkey news",
         "middle east news",
         "world news"
-      ]
+      ],
+      "default_enabled": true
     },
     {
       "id": "the-hindu-india",
@@ -572,7 +587,8 @@
       "discovery_queries": [
         "India news",
         "South Asia news"
-      ]
+      ],
+      "default_enabled": false
     },
     {
       "id": "prensa-latina",
@@ -610,7 +626,8 @@
         "Latin America news",
         "Caribbean news",
         "Spanish international news"
-      ]
+      ],
+      "default_enabled": false
     },
     {
       "id": "world-bank-data",
@@ -648,7 +665,8 @@
         "global statistics",
         "development data",
         "country indicators"
-      ]
+      ],
+      "default_enabled": false
     },
     {
       "id": "guardian-world",
@@ -684,7 +702,7 @@
         "international",
         "europe"
       ],
-      "default_enabled": false
+      "default_enabled": true
     },
     {
       "id": "npr-world",
@@ -752,7 +770,7 @@
         "world",
         "north america"
       ],
-      "default_enabled": false
+      "default_enabled": true
     },
     {
       "id": "abc-australia-world",
@@ -787,7 +805,7 @@
         "oceania",
         "asia"
       ],
-      "default_enabled": false
+      "default_enabled": true
     },
     {
       "id": "rnz-world",
@@ -857,7 +875,7 @@
         "africa",
         "world"
       ],
-      "default_enabled": false
+      "default_enabled": true
     },
     {
       "id": "rfi-french",
@@ -928,7 +946,7 @@
         "africa",
         "asia"
       ],
-      "default_enabled": false
+      "default_enabled": true
     },
     {
       "id": "arab-news",
@@ -1138,7 +1156,7 @@
         "policy",
         "official"
       ],
-      "default_enabled": false
+      "default_enabled": true
     },
     {
       "id": "eu-council-press",
@@ -1721,7 +1739,7 @@
         "space",
         "science"
       ],
-      "default_enabled": false
+      "default_enabled": true
     },
     {
       "id": "noaa-news",
@@ -2306,7 +2324,7 @@
         "vulnerability",
         "advisory"
       ],
-      "default_enabled": false
+      "default_enabled": true
     },
     {
       "id": "cert-eu-advisories",
@@ -2373,7 +2391,7 @@
         "artificial intelligence",
         "papers"
       ],
-      "default_enabled": false
+      "default_enabled": true
     },
     {
       "id": "arxiv-cs",
