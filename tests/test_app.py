@@ -58,6 +58,7 @@ def test_default_workspace_and_feed_discovery() -> None:
         world = next(workspace for workspace in workspaces if workspace["name"] == "World Now")
         sources = client.get(f"/api/workspaces/{world['id']}/sources").json()
         assert any(source["name"] == "GDELT Global Discovery" for source in sources)
+        assert any(source["name"] == "BBC World" for source in sources)
         with patch("app.main.discover_feeds", return_value=[{"url": "https://example.com/rss.xml", "type": "application/rss+xml"}]) as discover:
             response = client.get("/api/discover", params={"url": "https://example.com"})
         assert response.status_code == 200
