@@ -761,3 +761,12 @@ The project is deliberately being built from the underlying source and evidence 
 8. desktop, mobile, and hosted deployment.
 
 The goal is a durable, inspectable, free-first information system—not a demo feed and not a dashboard made of disconnected widgets.
+
+
+## Additional capability specification
+
+- [CAPABILITIES_AND_PRODUCT_PILLARS.md](CAPABILITIES_AND_PRODUCT_PILLARS.md) — knowledge graph, event detection, verification, automation, collaboration, publishing, offline operation, plugins, personal sources, local AI, source quality, profiles, and public/private publishing.
+- [DISCOVERY_AND_FIRST_RUN.md](DISCOVERY_AND_FIRST_RUN.md) — automatic source discovery and the World Now first-run experience.
+- [LIVE_STREAMING.md](LIVE_STREAMING.md) — generic live streaming from any authorised provider.
+- [ACCESS_RESILIENCE.md](ACCESS_RESILIENCE.md) — alternate routes, remote collectors, and censorship resilience.
+- [WHISTLEBLOWING.md](WHISTLEBLOWING.md) — secure whistleblowing and tip-line mode.
