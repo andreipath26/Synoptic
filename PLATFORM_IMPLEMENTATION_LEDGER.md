@@ -34,7 +34,7 @@ the application or API and has test or repeatable implementation evidence.
 | Evidence-linked items | Implemented | URLs, hashes, raw observations, provenance, evidence fields, parser-created exact locations, claims, annotations, and API routes are present and tested; modality-specific locator coverage remains incomplete. |
 | Search | Partial | SQLite FTS now supports source/language/country/date plus modality, observation type, evidence presence, evidence confidence, and entity filters; semantic, location, multilingual, and Boolean query workflows remain. |
 | Deterministic analysis | Partial | Clustering, explainable incident suggestions, entity extraction, timeline rows, graph API, rebuild/list APIs, and tests are wired. Stable alias/entity normalization is tested as a service but is not the path used by the rebuild endpoint; reviewed incidents and richer graph history remain. |
-| Research packet | Partial | Research questions, persisted research-project records, search-backed packets, evidence, claims, annotations, support/contradiction links, verification status, exact locations, links, and tasks exist; hypothesis, review, report, and automation workflows remain. |
+| Research packet | Partial | Research questions, persisted research-project records, search-backed packets, evidence, claims, annotations, support/contradiction links, verification status, exact locations, hypotheses, links, and tasks exist; report review and automation workflows remain. |
 | Dashboard modes | Partial | Command Center, Research Desk, Modular World View, source management, file import, and API-backed views exist; documented mode workflows are incomplete. |
 
 ## Universal source and ingestion system
@@ -64,10 +64,10 @@ the application or API and has test or repeatable implementation evidence.
 
 | Capability | Status | Boundary |
 |---|---|---|
-| Follow configurations | Partial | Persisted follow records, status, scope, config, links, tasks, workspace source refresh, and a command parser exist; entity/location rules, alert policy, retention, and automatic follow execution do not. |
-| Research projects | Partial | Persisted research-project records, status, config, links, tasks, research questions, packets, claims, annotations, and evidence exist; hypotheses, report drafts, review workflow, and project automation do not. |
-| Incident lifecycle | Partial | Persisted incidents with open/monitoring/resolved/archived status, assessment, dates, links, tasks, clusters, and reviewable suggestions exist; chronology review, incident-specific corroboration/contradiction, and automatic state transitions do not. |
-| Field mode | Partial | Persisted field-track records with status, config, links, and tasks exist; no distinct low-bandwidth/emergency data layer, offline workflow, field reports, service layers, or route status exists. |
+| Follow configurations | Partial | Persisted follow records, status, scope, config, links, tasks, deterministic include/exclude rules, alert records, acknowledgement, and explicit evaluation exist; retention scheduling, entity/location rules, outbound notifications, and continuous automatic execution remain. |
+| Research projects | Partial | Persisted research-project records, status, config, links, tasks, research questions, packets, claims, annotations, evidence, and hypotheses exist; report drafts, review workflow, and project automation remain. |
+| Incident lifecycle | Partial | Persisted incidents with open/monitoring/resolved/archived status, assessment, dates, links, tasks, clusters, reviewable suggestions, chronology events, and explicit status transitions exist; incident-specific corroboration/contradiction and automatic state transitions remain. |
+| Field mode | Partial | Persisted field-track records with status, config, links, tasks, geolocated field reports, and queued report operations exist; full low-bandwidth service layers, media/voice capture, and route status remain. |
 | Idea mode | Partial | Persisted idea-track records with status, config, links, and tasks exist; no concept/argument/proposal/terminology model or idea-specific workflow exists. |
 | Shared evidence across modes | Partial | Shared workspace items/raw observations/provenance provide a base; cross-mode workflows do not. |
 
@@ -103,8 +103,8 @@ the application or API and has test or repeatable implementation evidence.
 | CAP and warning feeds | Partial | CAP parsing and some public connectors exist; broad national/local coverage is incomplete. |
 | Hazard/road/service/emergency layers | Partial | Area observation storage, persisted location markers, and area-awareness query primitives exist; dedicated hazard/road/service source packs remain. |
 | Route and area awareness | Partial | Route-awareness accepts user-supplied waypoints and returns nearby indexed source-backed observations with distances and limitations; it does not calculate navigable routes or assert safety. |
-| Community reports and follow-up | Planned | No complete text/voice/media/location report workflow. |
-| Offline maps/cache/queued sync/resumable sync | Planned | No offline/resilience data layer. |
+| Community reports and follow-up | Partial | Text field reports with optional coordinates, status, timestamps, evidence references, and workspace retrieval exist; voice/media capture, review, notification, and full follow-up workflow remain. |
+| Offline maps/cache/queued sync/resumable sync | Partial | A durable per-workspace offline operation queue with payloads and status exists; local map packs, conflict-aware replay, resumable synchronization, and low-bandwidth transport remain. |
 | User-controlled alternate transport and outage diagnosis | Planned | No implementation. |
 | OSINT discovery | Partial | Catalog, live directories, web search, and Wikidata lookup exist; broad global discovery/ranking is incomplete. |
 | Passive infrastructure/public-record research | Planned | No dependable complete modules. |

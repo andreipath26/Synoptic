@@ -81,3 +81,38 @@ def add_task(db: sqlite3.Connection, workspace_id: int, workflow_type: str, work
     if not title.strip(): raise ValueError("task title is required")
     cursor = db.execute("INSERT INTO workflow_tasks(workspace_id,workflow_type,workflow_id,title,description,due_at) VALUES (?,?,?,?,?,?)", (workspace_id, workflow_type, workflow_id, title.strip(), description.strip(), due_at))
     return dict(db.execute("SELECT * FROM workflow_tasks WHERE id = ?", (cursor.lastrowid,)).fetchone())
+
+
+def set_workflow_status(db: sqlite3.Connection, workspace_id: int, workflow_type: str, workflow_id: int, status: str) -> dict[str, Any]:
+    if status not in WORKFLOW_STATUSES.get(workflow_type, set()):
+        raise ValueError("invalid workflow status")
+    table = WORKFLOW_TABLES.get(workflow_type)
+    if not table:
+        raise ValueError("unknown workflow type")
+    if db.execute(f"SELECT 1 FROM {table} WHERE id = ? AND workspace_id = ?", (workflow_id, workspace_id)).fetchone() is None:
+        raise ValueError("workflow not found")
+    db.execute(f"UPDATE {table} SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?", (status, workflow_id, workspace_id))
+    return get_workflow(db, workflow_type, workflow_id)
+
+
+def evaluate_follow(db: sqlite3.Connection, workspace_id: int, follow_id: int) -> list[dict[str, Any]]:
+    follow = db.execute("SELECT * FROM follows WHERE id = ? AND workspace_id = ?", (follow_id, workspace_id)).fetchone()
+    if follow is None:
+        raise ValueError("follow not found")
+    rule = db.execute("SELECT * FROM follow_rules WHERE follow_id = ? AND enabled = 1", (follow_id,)).fetchone()
+    if rule is None:
+        return []
+    includes = [str(x).casefold() for x in json.loads(rule["include_terms"] or "[]")]
+    excludes = [str(x).casefold() for x in json.loads(rule["exclude_terms"] or "[]")]
+    items = db.execute("SELECT * FROM items WHERE workspace_id = ? ORDER BY id DESC LIMIT 500", (workspace_id,)).fetchall()
+    alerts = []
+    for item in items:
+        haystack = f"{item['title']} {item['summary']}".casefold()
+        if includes and not any(term in haystack for term in includes):
+            continue
+        if any(term in haystack for term in excludes):
+            continue
+        reason = "matched follow terms" if includes else "matched active follow"
+        db.execute("INSERT OR IGNORE INTO workflow_alerts(workspace_id, workflow_type, workflow_id, item_id, reason) VALUES (?, 'follow', ?, ?, ?)", (workspace_id, follow_id, item["id"], reason))
+    alerts = [dict(row) for row in db.execute("SELECT * FROM workflow_alerts WHERE workspace_id = ? AND workflow_type = 'follow' AND workflow_id = ? AND status = 'new' ORDER BY id DESC", (workspace_id, follow_id))]
+    return alerts

@@ -48,7 +48,7 @@ from app.services.clustering import cluster_items, suggest_incidents
 from app.services.entities import extract_entities, relationships_for_item, normalize_entities, normalize_relationships
 from app.services.matching import match_topics, normalise_topics
 from app.services.claims import create_claim as service_create_claim, get_claim as service_get_claim, link_claim_evidence, claim_evidence as service_claim_evidence, list_claims as service_list_claims, add_annotation as service_add_annotation, list_annotations as service_list_annotations, create_evidence_location as service_create_evidence_location, get_evidence_location as service_get_evidence_location
-from app.services.workflows import create_workflow, list_workflows, get_workflow, link_workflow, add_task
+from app.services.workflows import create_workflow, list_workflows, get_workflow, link_workflow, add_task, set_workflow_status, evaluate_follow
 from app.services.geospatial import extract_locations, haversine_km, normalize_location
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
@@ -1228,6 +1228,109 @@ def image_region(payload: dict) -> dict:
         return image_region_evidence(text=str(payload["text"]), region=payload["region"], source=str(payload["source"]), confidence=float(payload.get("confidence", 1.0)))
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@app.patch("/api/workspaces/{workspace_id}/{workflow_type}/{workflow_id}")
+def update_workflow_status(workspace_id: int, workflow_type: str, workflow_id: int, payload: dict) -> dict:
+    if workflow_type not in WORKFLOW_TYPES:
+        raise HTTPException(404, "Unknown workflow type")
+    try:
+        with connect() as db:
+            return set_workflow_status(db, workspace_id, workflow_type, workflow_id, str(payload.get("status", "")))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/workspaces/{workspace_id}/follow/{follow_id}/rules", status_code=201)
+def create_follow_rule(workspace_id: int, follow_id: int, payload: dict) -> dict:
+    include = payload.get("include_terms", payload.get("keywords", [])) or []
+    exclude = payload.get("exclude_terms", []) or []
+    if not isinstance(include, list) or not isinstance(exclude, list):
+        raise HTTPException(400, "include_terms and exclude_terms must be lists")
+    if not rows("SELECT id FROM follows WHERE id = ? AND workspace_id = ?", (follow_id, workspace_id)):
+        raise HTTPException(404, "Follow not found")
+    execute("INSERT OR REPLACE INTO follow_rules(workspace_id, follow_id, include_terms, exclude_terms, alert_policy, retention_days, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)", (workspace_id, follow_id, json.dumps(include), json.dumps(exclude), json.dumps(payload.get("alert_policy", {})), payload.get("retention_days"), int(payload.get("enabled", True))))
+    return dict(rows("SELECT * FROM follow_rules WHERE follow_id = ?", (follow_id,))[0])
+
+
+@app.post("/api/workspaces/{workspace_id}/follow/{follow_id}/evaluate")
+def evaluate_follow_api(workspace_id: int, follow_id: int) -> dict:
+    try:
+        with connect() as db:
+            return {"alerts": evaluate_follow(db, workspace_id, follow_id)}
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/workspaces/{workspace_id}/alerts")
+def list_workflow_alerts(workspace_id: int, status: str = "new") -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM workflow_alerts WHERE workspace_id = ? AND status = ? ORDER BY created_at DESC", (workspace_id, status))]
+
+
+@app.post("/api/workspaces/{workspace_id}/alerts/{alert_id}/acknowledge")
+def acknowledge_alert(workspace_id: int, alert_id: int) -> dict:
+    execute("UPDATE workflow_alerts SET status = 'acknowledged', acknowledged_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?", (alert_id, workspace_id))
+    found = rows("SELECT * FROM workflow_alerts WHERE id = ? AND workspace_id = ?", (alert_id, workspace_id))
+    if not found: raise HTTPException(404, "Alert not found")
+    return dict(found[0])
+
+
+@app.post("/api/workspaces/{workspace_id}/research/{research_id}/hypotheses", status_code=201)
+def create_hypothesis(workspace_id: int, research_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM research_projects WHERE id = ? AND workspace_id = ?", (research_id, workspace_id)):
+        raise HTTPException(404, "Research project not found")
+    if not str(payload.get("statement", "")).strip(): raise HTTPException(400, "statement is required")
+    hypothesis_id = execute("INSERT INTO research_hypotheses(workspace_id, research_id, statement, status, confidence, notes) VALUES (?, ?, ?, ?, ?, ?)", (workspace_id, research_id, payload["statement"].strip(), payload.get("status", "open"), payload.get("confidence"), payload.get("notes", "")))
+    return dict(rows("SELECT * FROM research_hypotheses WHERE id = ?", (hypothesis_id,))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/research/{research_id}/hypotheses")
+def list_hypotheses(workspace_id: int, research_id: int) -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM research_hypotheses WHERE workspace_id = ? AND research_id = ? ORDER BY id DESC", (workspace_id, research_id))]
+
+
+@app.post("/api/workspaces/{workspace_id}/incident/{incident_id}/events", status_code=201)
+def create_incident_event(workspace_id: int, incident_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM incidents WHERE id = ? AND workspace_id = ?", (incident_id, workspace_id)):
+        raise HTTPException(404, "Incident not found")
+    summary = str(payload.get("summary", "")).strip()
+    if not summary: raise HTTPException(400, "summary is required")
+    event_id = execute("INSERT INTO incident_events(workspace_id, incident_id, item_id, event_time, event_type, summary, source_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (workspace_id, incident_id, payload.get("item_id"), payload.get("event_time"), payload.get("event_type", "observation"), summary, payload.get("source_id")))
+    return dict(rows("SELECT * FROM incident_events WHERE id = ?", (event_id,))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/incident/{incident_id}/chronology")
+def incident_chronology(workspace_id: int, incident_id: int) -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM incident_events WHERE workspace_id = ? AND incident_id = ? ORDER BY COALESCE(event_time, created_at), id", (workspace_id, incident_id))]
+
+
+@app.post("/api/workspaces/{workspace_id}/field/{field_id}/reports", status_code=201)
+def create_field_report(workspace_id: int, field_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM field_tracks WHERE id = ? AND workspace_id = ?", (field_id, workspace_id)):
+        raise HTTPException(404, "Field track not found")
+    title = str(payload.get("title", "")).strip()
+    if not title: raise HTTPException(400, "title is required")
+    report_id = execute("INSERT INTO field_reports(workspace_id, field_id, title, body, latitude, longitude, observed_at, status, evidence_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (workspace_id, field_id, title, payload.get("body", ""), payload.get("latitude"), payload.get("longitude"), payload.get("observed_at"), payload.get("status", "queued"), payload.get("evidence_id")))
+    return dict(rows("SELECT * FROM field_reports WHERE id = ?", (report_id,))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/field/{field_id}/reports")
+def list_field_reports(workspace_id: int, field_id: int) -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM field_reports WHERE workspace_id = ? AND field_id = ? ORDER BY created_at DESC", (workspace_id, field_id))]
+
+
+@app.post("/api/workspaces/{workspace_id}/offline/queue", status_code=201)
+def queue_offline_operation(workspace_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)): raise HTTPException(404, "Workspace not found")
+    operation = str(payload.get("operation", "")).strip()
+    if not operation: raise HTTPException(400, "operation is required")
+    queue_id = execute("INSERT INTO offline_queue(workspace_id, operation, payload) VALUES (?, ?, ?)", (workspace_id, operation, json.dumps(payload.get("payload", {}), ensure_ascii=False)))
+    return dict(rows("SELECT * FROM offline_queue WHERE id = ?", (queue_id,))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/offline/queue")
+def list_offline_operations(workspace_id: int, status: str = "queued") -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM offline_queue WHERE workspace_id = ? AND status = ? ORDER BY id", (workspace_id, status))]
 
 
 @app.post("/api/workspaces/{workspace_id}/items/{item_id}/relations", status_code=201)

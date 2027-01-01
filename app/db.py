@@ -477,6 +477,40 @@ def init_db() -> None:
                 title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
                 due_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS follow_rules (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                follow_id INTEGER NOT NULL REFERENCES follows(id) ON DELETE CASCADE, include_terms TEXT NOT NULL DEFAULT '[]',
+                exclude_terms TEXT NOT NULL DEFAULT '[]', alert_policy TEXT NOT NULL DEFAULT '{}', retention_days INTEGER,
+                enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(follow_id)
+            );
+            CREATE TABLE IF NOT EXISTS workflow_alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                workflow_type TEXT NOT NULL, workflow_id INTEGER NOT NULL, item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+                reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, acknowledged_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS research_hypotheses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                research_id INTEGER NOT NULL REFERENCES research_projects(id) ON DELETE CASCADE, statement TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open', confidence REAL, notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS incident_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                incident_id INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE, item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+                event_time TEXT, event_type TEXT NOT NULL DEFAULT 'observation', summary TEXT NOT NULL,
+                source_id INTEGER REFERENCES sources(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS field_reports (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                field_id INTEGER NOT NULL REFERENCES field_tracks(id) ON DELETE CASCADE, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+                latitude REAL, longitude REAL, observed_at TEXT, status TEXT NOT NULL DEFAULT 'queued',
+                evidence_id INTEGER REFERENCES evidence_fragments(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, synced_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS offline_queue (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                operation TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, processed_at TEXT
+            );
             """
         )
         _ensure_column(db, "sources", "last_checked_at", "TEXT")
