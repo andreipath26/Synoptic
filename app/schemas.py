@@ -31,6 +31,13 @@ class SourceCreate(BaseModel):
     coverage_countries: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
     source_category: str = Field(default="unknown", max_length=80)
+    source_family: str = Field(default="other", max_length=80)
+    data_role: str = Field(default="observation", max_length=80)
+    modality: str = Field(default="text", max_length=40)
+    access_mode: str = Field(default="public", max_length=40)
+    public_access: bool = True
+    requires_api_key: bool = False
+    license_notes: str = Field(default="", max_length=1_000)
     primary_source: bool = False
     refresh_interval_minutes: int = Field(default=60, ge=1, le=10080)
 
@@ -43,6 +50,13 @@ class SourceUpdate(BaseModel):
     coverage_countries: list[str] | None = None
     languages: list[str] | None = None
     source_category: str | None = Field(default=None, max_length=80)
+    source_family: str | None = Field(default=None, max_length=80)
+    data_role: str | None = Field(default=None, max_length=80)
+    modality: str | None = Field(default=None, max_length=40)
+    access_mode: str | None = Field(default=None, max_length=40)
+    public_access: bool | None = None
+    requires_api_key: bool | None = None
+    license_notes: str | None = Field(default=None, max_length=1_000)
     primary_source: bool | None = None
     refresh_interval_minutes: int | None = Field(default=None, ge=1, le=10080)
 
@@ -65,6 +79,13 @@ class Source(BaseModel):
     coverage_countries: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
     source_category: str = "unknown"
+    source_family: str = "other"
+    data_role: str = "observation"
+    modality: str = "text"
+    access_mode: str = "public"
+    public_access: bool = True
+    requires_api_key: bool = False
+    license_notes: str = ""
     primary_source: bool = False
     refresh_interval_minutes: int = 60
 
@@ -98,6 +119,14 @@ class EvidenceCreate(BaseModel):
     item_id: int
     quote: str = Field(min_length=1, max_length=20_000)
     locator: str = Field(default="", max_length=500)
+    evidence_type: str = Field(default="quote", max_length=40)
+    locator_type: str = Field(default="text", max_length=40)
+    source_url: HttpUrl | None = None
+    page: int | None = Field(default=None, ge=1)
+    timestamp_start: float | None = Field(default=None, ge=0)
+    timestamp_end: float | None = Field(default=None, ge=0)
+    transformation: str = Field(default="direct_observation", max_length=120)
+    confidence: float = Field(default=1.0, ge=0, le=1)
 
 
 class ResearchQuestionCreate(BaseModel):
@@ -115,3 +144,4 @@ class IngestionResult(BaseModel):
     fetched: int
     inserted: int
     errors: list[str] = Field(default_factory=list)
+
