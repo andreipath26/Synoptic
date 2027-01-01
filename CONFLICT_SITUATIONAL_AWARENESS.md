@@ -212,3 +212,9 @@ This mode must not provide:
 ## Product definition
 
 Conflict Situational Awareness Mode helps users understand a changing environment and make informed decisions from public, user-provided, and authorised sources while preserving provenance, uncertainty, and data age.
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.
