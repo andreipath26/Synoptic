@@ -78,24 +78,37 @@ function Timeline() {
   </section>
 }
 
-function Sidebar({ mode, setMode }) {
+function Sidebar({ mode, setMode, onAddSource }) {
   const items = [['⌂', 'Overview'], ['⌁', 'Timeline'], ['▤', 'Sources'], ['♧', 'Entities'], ['▱', 'Saved views'], ['♧', 'Alerts'], ['⚙', 'Settings']]
   return <aside className="sidebar">
     <div className="brand"><span className="brand-mark">◇</span><b>Synoptic</b></div>
     <div className="workspace-select"><span className="workspace-mark">◇</span><div><b>Open Source Security</b><small>Workspace</small></div><span>⌄</span></div>
-    <nav>{items.map(([icon, label]) => <button className={label === 'Overview' ? 'active' : ''} key={label} onClick={() => label === 'Overview' && setMode('world')}><Icon>{icon}</Icon>{label}{label === 'Alerts' && <span className="nav-count">12</span>}</button>)}</nav>
+    <nav>{items.map(([icon, label]) => <button className={(label === 'Overview' && mode === 'world') || (label === 'Sources' && mode === 'sources') ? 'active' : ''} key={label} onClick={() => label === 'Overview' ? setMode('world') : label === 'Sources' ? setMode('sources') : null}><Icon>{icon}</Icon>{label}{label === 'Alerts' && <span className="nav-count">12</span>}</button>)}</nav>
     <div className="sidebar-section"><small>WORKSPACES</small><button><span className="workspace-bullet cyan" />Global Security</button><button><span className="workspace-bullet purple" />Tech & AI</button><button><span className="workspace-bullet amber" />Energy</button><button><span className="workspace-bullet green" />Supply Chain</button></div>
-    <button className="add-source"><span>＋</span> Add source</button>
+    <button className="add-source" onClick={onAddSource}><span>＋</span> Add source</button>
     <div className="sidebar-bottom"><span className="status-dot healthy" /><span>System operational</span><small>v0.1.0</small></div>
   </aside>
 }
 
-function Header({ mode, setMode, onUpdate, syncing, runtime }) {
+function Header({ mode, setMode, onUpdate, syncing, runtime, onAddSource }) {
   return <>
     <header className="topbar"><div className="search"><Icon>⌕</Icon><input placeholder="Search sources, topics, entities…" /><kbd>⌘ K</kbd></div><div className="top-actions"><span className={`runtime-badge ${runtime.mode}`} title={runtime.reason}>{runtime.label}</span><span className="synced"><i /> Synced 2 min ago</span><button aria-label="Notifications">♧<span className="notification-dot" /></button><button className="avatar">AR</button><span>⌄</span></div></header>
-    <div className="workspace-head"><div><div className="eyebrow">USER-DEFINED MONITORING WORKSPACE</div><h1>Open Source Security</h1><p>See what matters across your selected sources.</p></div><div className="workspace-actions"><button className="secondary">☷ Edit layout</button><button className="primary" onClick={onUpdate}>{syncing ? '↻ Updating…' : '↻ Run update'}</button></div></div>
-    <div className="mode-tabs" role="tablist">{[['command','Command Center','Maximum awareness'],['research','Research Desk','Evidence and analysis'],['world','World View','Flexible overview']].map(([key, label, hint]) => <button key={key} className={mode === key ? 'active' : ''} onClick={() => setMode(key)} role="tab" aria-selected={mode === key}><b>{label}</b><small>{hint}</small></button>)}</div>
+    <div className="workspace-head"><div><div className="eyebrow">USER-DEFINED MONITORING WORKSPACE</div><h1>{mode === 'sources' ? 'Sources' : 'Open Source Security'}</h1><p>{mode === 'sources' ? 'Manage, test, and export the sources feeding this workspace.' : 'See what matters across your selected sources.'}</p></div><div className="workspace-actions">{mode === 'sources' && <button className="secondary" onClick={onAddSource}>＋ Add source</button>}<button className="primary" onClick={onUpdate}>{syncing ? '↻ Updating…' : '↻ Run update'}</button></div></div>
+    <div className="mode-tabs" role="tablist">{[['command','Command Center','Maximum awareness'],['research','Research Desk','Evidence and analysis'],['world','World View','Flexible overview'],['sources','Sources','Ingestion and health']].map(([key, label, hint]) => <button key={key} className={mode === key ? 'active' : ''} onClick={() => setMode(key)} role="tab" aria-selected={mode === key}><b>{label}</b><small>{hint}</small></button>)}</div>
   </>
+}
+
+function SourcesView({ sources, workspaceId, onAddSource }) {
+  return <main className="sources-layout"><section className="panel source-manager"><header><div><h2>Connected sources</h2><small>{sources.length} configured · free/public sources first</small></div><div className="source-manager-actions"><button className="secondary" onClick={() => window.open(`/api/workspaces/${workspaceId}/sources.opml`, '_blank')}>Export OPML</button><button className="primary" onClick={onAddSource}>＋ Add source</button></div></header>{sources.length === 0 && <div className="empty-state"><b>No sources yet</b><span>Add an RSS feed, webpage, or public source URL to begin collecting observations.</span><button className="primary" onClick={onAddSource}>Add your first source</button></div>}{sources.map(source => <div className="managed-source" key={source.id}><span className={`status-dot ${source.consecutive_failures ? 'degraded' : 'healthy'}`} /><div className="managed-source-main"><b>{source.name}</b><small>{source.kind.toUpperCase()} · {source.url}</small></div><div className="managed-source-meta"><span>{source.last_success_at ? 'Healthy' : source.last_error ? 'Needs attention' : 'Not checked'}</span><small>{source.consecutive_failures ? `${source.consecutive_failures} failures` : 'Ready'}</small></div></div>)}</section></main>
+}
+
+function AddSourceDialog({ workspaceId, onClose, onSaved }) {
+  const [name, setName] = useState('')
+  const [url, setUrl] = useState('')
+  const [kind, setKind] = useState('rss')
+  const [error, setError] = useState('')
+  const save = async (event) => { event.preventDefault(); setError(''); try { const response = await fetch(`/api/workspaces/${workspaceId}/sources`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, url, kind }) }); if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.detail || 'Could not add source') } onSaved() } catch (err) { setError(err.message) } }
+  return <div className="dialog-backdrop" role="presentation"><form className="source-dialog panel" onSubmit={save}><header><h2>Add source</h2><button type="button" className="text-button" onClick={onClose}>Close</button></header><label>Name<input value={name} onInput={e => setName(e.currentTarget.value)} placeholder="Example: BBC World" required /></label><label>Public URL<input type="url" value={url} onInput={e => setUrl(e.currentTarget.value)} placeholder="https://example.org/feed.xml" required /></label><label>Source type<select value={kind} onChange={e => setKind(e.currentTarget.value)}><option value="rss">RSS / Atom feed</option><option value="webpage">Webpage</option></select></label>{error && <div className="form-error">{error}</div>}<footer><button type="button" className="secondary" onClick={onClose}>Cancel</button><button className="primary">Add source</button></footer></form></div>
 }
 
 function WorldView({ items, health }) {
@@ -119,14 +132,16 @@ function App() {
   const [mode, setMode] = useState('world')
   const [items, setItems] = useState(demoItems)
   const [health, setHealth] = useState([])
+  const [sources, setSources] = useState([])
   const [workspaceId, setWorkspaceId] = useState(null)
   const [apiConnected, setApiConnected] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [runtime, setRuntime] = useState({ mode: 'adaptive', label: 'Adaptive', reason: 'Assessing this device and connection' })
-  const applyApiData = (itemData) => itemData.length && setItems(itemData.map(item => ({ ...item, source: `Source ${item.source_id}`, time: item.published_at || item.collected_at, tags: item.matched_topics, priority: 'Normal', icon: '◇' })))
-  const loadWorkspace = async (id) => { const [itemResponse, healthResponse] = await Promise.all([fetch(`/api/workspaces/${id}/items`), fetch(`/api/workspaces/${id}/sources/health`)]); if (itemResponse.ok) applyApiData(await itemResponse.json()); if (healthResponse.ok) setHealth(await healthResponse.json()) }
+  const [showAddSource, setShowAddSource] = useState(false)
+  const applyApiData = (itemData, sourceData = sources) => itemData.length && setItems(itemData.map(item => ({ ...item, source: sourceData.find(source => source.id === item.source_id)?.name || `Source ${item.source_id}`, time: item.published_at || item.collected_at, tags: item.matched_topics, priority: 'Normal', icon: '◇' })))
+  const loadWorkspace = async (id) => { const [itemResponse, healthResponse, sourceResponse] = await Promise.all([fetch(`/api/workspaces/${id}/items`), fetch(`/api/workspaces/${id}/sources/health`), fetch(`/api/workspaces/${id}/sources`)]); const loadedSources = sourceResponse.ok ? await sourceResponse.json() : []; if (sourceResponse.ok) setSources(loadedSources); if (itemResponse.ok) applyApiData(await itemResponse.json(), loadedSources); if (healthResponse.ok) setHealth(await healthResponse.json()) }
   const update = async () => { setSyncing(true); try { if (workspaceId) { await fetch(`/api/workspaces/${workspaceId}/ingest`, { method: 'POST' }); await loadWorkspace(workspaceId) } else { const response = await fetch('/api/workspaces/1/items'); if (response.ok) applyApiData(await response.json()) } } catch { /* Demo data keeps the dashboard usable without the API. */ } finally { setTimeout(() => setSyncing(false), 500) } }
-  useEffect(() => { document.title = `Synoptic — ${mode === 'world' ? 'World View' : mode === 'command' ? 'Command Center' : 'Research Desk'}` }, [mode])
+  useEffect(() => { document.title = `Synoptic — ${mode === 'world' ? 'World View' : mode === 'command' ? 'Command Center' : mode === 'sources' ? 'Sources' : 'Research Desk'}` }, [mode])
   useEffect(() => {
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection
     const memory = navigator.deviceMemory || 8
@@ -138,7 +153,7 @@ function App() {
     else setRuntime({ mode: 'full', label: 'Adaptive full', reason: 'Device and network support full presentation mode' })
   }, [])
   useEffect(() => { (async () => { try { const response = await fetch('/api/workspaces'); if (!response.ok) return; const workspaces = await response.json(); if (workspaces.length) { setApiConnected(true); setWorkspaceId(workspaces[0].id); await loadWorkspace(workspaces[0].id) } } catch { setApiConnected(false) } })() }, [])
-  return <div className={`app-shell runtime-${runtime.mode}`}><Sidebar mode={mode} setMode={setMode} /><div className="main-shell"><Header mode={mode} setMode={setMode} onUpdate={update} syncing={syncing} runtime={{ ...runtime, reason: apiConnected ? 'Connected to Synoptic API' : runtime.reason }} />{runtime.mode !== 'full' && runtime.mode !== 'adaptive' && <div className="runtime-banner">{runtime.mode === 'offline' ? 'Offline mode: showing cached material and queuing updates.' : 'Adaptive mode: reducing media, animation, and refresh traffic for this device or connection.'}</div>}{mode === 'world' && <WorldView items={items} health={health} />}{mode === 'command' && <CommandCenter items={items} health={health} />}{mode === 'research' && <ResearchDesk items={items} />}</div></div>
+  return <div className={`app-shell runtime-${runtime.mode}`}><Sidebar mode={mode} setMode={setMode} onAddSource={() => setShowAddSource(true)} /><div className="main-shell"><Header mode={mode} setMode={setMode} onUpdate={update} syncing={syncing} onAddSource={() => setShowAddSource(true)} runtime={{ ...runtime, reason: apiConnected ? 'Connected to Synoptic API' : runtime.reason }} />{runtime.mode !== 'full' && runtime.mode !== 'adaptive' && <div className="runtime-banner">{runtime.mode === 'offline' ? 'Offline mode: showing cached material and queuing updates.' : 'Adaptive mode: reducing media, animation, and refresh traffic for this device or connection.'}</div>}{mode === 'world' && <WorldView items={items} health={health} />}{mode === 'command' && <CommandCenter items={items} health={health} />}{mode === 'research' && <ResearchDesk items={items} />}{mode === 'sources' && <SourcesView sources={sources} workspaceId={workspaceId} onAddSource={() => setShowAddSource(true)} />}{showAddSource && workspaceId && <AddSourceDialog workspaceId={workspaceId} onClose={() => setShowAddSource(false)} onSaved={() => { setShowAddSource(false); loadWorkspace(workspaceId); setMode('sources') }} />}</div></div>
 }
 
 render(<App />, document.getElementById('root'))
