@@ -1,0 +1,1073 @@
+# Synoptic Platform Integration Research
+
+## Scope
+
+This document covers what Synoptic needs beyond the already-integrated lightweight feed/source-management work.
+
+The goal is not to add a collection of unrelated applications. The goal is to identify the smallest coherent set of capabilities that makes Synoptic a genuinely global, multilingual, free-first monitoring and research platform.
+
+FreshRSS-derived work is already treated as one ingestion subsystem. This document does not redefine Synoptic as a feed reader.
+
+## Executive decision
+
+Synoptic needs these platform capabilities:
+
+1. A universal observation and evidence model.
+2. Full-text search and local indexing.
+3. Global, multilingual source discovery.
+4. A connector/plugin system.
+5. A durable scheduler with retry and backoff.
+6. Document, webpage, image, audio, and video extraction.
+7. Entity and relationship modelling.
+8. Maps and geospatial observations.
+9. Free public-data connectors from multiple regions.
+10. Alerts and notifications.
+11. Offline and low-bandwidth operation.
+12. Authentication, secrets management, and encrypted exports.
+13. Provenance, corroboration, uncertainty, and source-diversity controls.
+14. A deployment profile that stays small by default and adds heavy services only when requested.
+
+The most important non-technical requirement is global coverage. Synoptic must not silently equate “important” with “English-language,” “US-based,” “French,” “Western,” or “major commercial media.”
+
+## Global and non-biased source strategy
+
+### The problem
+
+A dashboard can be technically international while still being biased because it:
+
+- searches only English;
+- ranks sources by traffic or popularity;
+- uses only US or European APIs;
+- translates everything into English before ranking;
+- treats one wire service as the truth;
+- uses one geopolitical taxonomy;
+- silently excludes local or state-aligned media;
+- displays coverage volume as importance;
+- confuses corroboration with repetition;
+- uses a single provider's event labels;
+- shows countries with more indexed internet content as more active.
+
+Synoptic must make those failure modes visible and configurable.
+
+### Required source dimensions
+
+Every source must carry structured metadata:
+
+- publication country or territory;
+- source operating country or territory;
+- language and script;
+- regional edition;
+- ownership or publisher information where known;
+- source type;
+- geographic coverage;
+- topic coverage;
+- editorial or institutional category;
+- access method;
+- licensing and reuse status;
+- collection reliability;
+- update frequency;
+- known limitations;
+- whether the source is primary, secondary, official, community, or user-provided.
+
+A source can cover a country without being located there. Those are different fields and must not be collapsed.
+
+### Global source discovery
+
+Discovery must work from:
+
+- a URL;
+- a topic;
+- a person or organisation;
+- a place;
+- a country or territory;
+- a language;
+- a script;
+- an incident;
+- an event type;
+- a source category;
+- a user-provided source list;
+- an API key;
+- a local file or dataset.
+
+The discovery engine should generate candidates in multiple languages and regions before ranking them. For a topic connected to a place, it should search:
+
+1. local language(s) of the place;
+2. regional lingua francas;
+3. international languages;
+4. neighbouring-country sources;
+5. diaspora and transnational sources;
+6. official and institutional sources;
+7. independent media and community sources;
+8. specialist sources;
+9. archives and historical sources.
+
+The user must see the discovery queries and candidate reasons. There must be no hidden “global relevance” score that cannot be inspected.
+
+### Source diversity controls
+
+The workspace must support diversity constraints such as:
+
+- minimum number of languages;
+- minimum number of countries or territories;
+- maximum number of sources from one publisher group;
+- minimum number of source categories;
+- local-source preference;
+- primary-source preference;
+- official-source inclusion;
+- independent-source inclusion;
+- regional balance;
+- translation required or disabled;
+- English-only mode explicitly selected by the user rather than silently assumed.
+
+Diversity is not the same as truth. The UI should show “source diversity” separately from “evidence strength.”
+
+### Coverage map
+
+Every workspace should be able to display:
+
+- countries and territories represented;
+- languages represented;
+- sources by region;
+- source category distribution;
+- gaps caused by unavailable or blocked sources;
+- translation coverage;
+- sources that are only repeating another source;
+- publication delay by region;
+- collection failures by region.
+
+A map with no sources from a region must say “no coverage collected,” not “nothing happened there.”
+
+### Global ranking principles
+
+Default ranking must not be based only on:
+
+- source popularity;
+- number of articles;
+- English-language availability;
+- publisher size;
+- social engagement;
+- commercial search-engine rank.
+
+Instead, ranking should combine configurable signals:
+
+- direct relevance to the user’s scope;
+- recency;
+- source diversity;
+- independent corroboration;
+- primary-source status;
+- geographic relevance;
+- language coverage;
+- novelty;
+- evidence completeness;
+- source reliability history;
+- uncertainty and contradiction;
+- user-defined priorities.
+
+All ranking weights must be inspectable and editable.
+
+## Recommended core architecture
+
+```
+User intent
+  -> multilingual query expansion
+  -> global source discovery
+  -> source candidate review
+  -> connector selection
+  -> collection
+  -> normalization
+  -> language and region detection
+  -> deduplication and clustering
+  -> evidence and provenance records
+  -> entities, claims, events and relationships
+  -> workspace views, alerts, maps, timelines and exports
+```
+
+The central object is an observation, not an article.
+
+### Observation
+
+An observation can be:
+
+- an article;
+- a feed entry;
+- a webpage snapshot;
+- a video;
+- an audio recording;
+- a transcript segment;
+- an image;
+- an OCR region;
+- a PDF page;
+- a spreadsheet row;
+- a repository event;
+- an API record;
+- a geospatial event;
+- a user note;
+- a local file;
+- a live-stream metadata update.
+
+Every observation must retain:
+
+- original source;
+- canonical URL or local reference;
+- raw metadata;
+- collection time;
+- publication or event time;
+- language;
+- geographic scope;
+- content hash;
+- extraction method;
+- transformation history;
+- access and license notes;
+- related observations;
+- confidence and uncertainty.
+
+## 1. Search and indexing
+
+### Integrate now
+
+Use SQLite FTS5 as the default local search layer.
+
+SQLite FTS5 provides full-text indexing, tokenizers, prefix search, ranking hooks, and a small deployment footprint. It fits Synoptic’s SQLite-first design and avoids making Elasticsearch or OpenSearch mandatory.
+
+Index:
+
+- titles;
+- summaries;
+- extracted webpage text;
+- transcripts;
+- OCR text;
+- document text;
+- entity names;
+- aliases;
+- source names;
+- locations;
+- tags;
+- user notes;
+- claims and evidence descriptions.
+
+Search must support:
+
+- exact phrases;
+- Boolean operators;
+- prefix search;
+- source filters;
+- language filters;
+- country/territory filters;
+- date ranges;
+- source type;
+- workspace;
+- entity;
+- event;
+- evidence status;
+- saved searches.
+
+### Optional later
+
+OpenSearch or Meilisearch may become optional external search backends for installations with millions of observations. They must not be required by the default deployment.
+
+### Do not add now
+
+Do not add Elasticsearch, OpenSearch, Kafka, or a distributed vector database to the default stack. They increase memory, deployment complexity, and failure modes before Synoptic has the data model that would justify them.
+
+## 2. Global web and research discovery
+
+### SearXNG connector
+
+SearXNG is a useful optional search connector because it is self-hostable, supports many search services, does not require user profiling, and exposes an HTTP search API with JSON/RSS output when enabled.
+
+Use it for:
+
+- multilingual web discovery;
+- user-triggered research searches;
+- source candidate generation;
+- region- and language-specific searches;
+- fallback discovery when an API is unavailable.
+
+Do not depend on a public SearXNG instance. The user should be able to configure a self-hosted instance, a trusted remote instance, or disable it.
+
+### GDELT connector
+
+GDELT is valuable as one global discovery and event-context connector. Its data includes multilingual news coverage, event data, geographic data, and near-real-time APIs.
+
+Use GDELT for:
+
+- global event discovery;
+- cross-language coverage comparison;
+- article and document candidate discovery;
+- geographic mention context;
+- identifying coverage gaps;
+- initial World Now signals.
+
+Do not treat GDELT as the authoritative truth or as the only news source. It is an index and analysis source with its own extraction and coverage biases.
+
+### Common Crawl connector
+
+Common Crawl provides free web-crawl indexes and archived captures.
+
+Use it for:
+
+- historical page recovery;
+- source-change comparison;
+- locating older versions of public pages;
+- research into removed or changed public material;
+- URL existence and capture history.
+
+Use it on demand, not as a continuous bulk crawler. Respect archive terms and source rights.
+
+### Wikidata connector
+
+Wikidata Query Service provides SPARQL queries and downloadable structured results.
+
+Use it for:
+
+- entity aliases;
+- multilingual labels;
+- country and territory relationships;
+- organisation and person identifiers;
+- geographic hierarchies;
+- disambiguation;
+- linking observations to stable entity IDs.
+
+Wikidata should enrich observations, not decide what is true.
+
+## 3. Multilingual processing
+
+### Required baseline
+
+Language and script detection must occur before ranking and summarization.
+
+Store:
+
+- original language;
+- detected language confidence;
+- script;
+- translated text, if generated;
+- translation model or provider;
+- translation confidence;
+- original text reference.
+
+Search should query original text and translated text separately.
+
+### Free-first translation architecture
+
+Use a provider interface with:
+
+- local translation models as optional workers;
+- user-provided translation APIs;
+- remote provider keys;
+- no-translation fallback.
+
+Translation must never overwrite original text. The user must be able to compare original and translated passages.
+
+### Query expansion
+
+For a user query, Synoptic should generate variants using:
+
+- known aliases;
+- transliteration;
+- native scripts;
+- country names and local place names;
+- historic names;
+- abbreviations;
+- spelling variants;
+- user-approved translations.
+
+The user must be able to inspect and remove generated terms.
+
+### Ranking warning
+
+Translated duplicates must not count as independent corroboration. The system needs a source-lineage graph so ten translations or syndicated copies do not appear to be ten independent sources.
+
+## 4. Documents and file extraction
+
+### Apache Tika connector
+
+Apache Tika is a strong optional document-extraction worker because it detects and extracts text and metadata from many file formats through a common interface.
+
+Use it for:
+
+- PDF;
+- Word and OpenDocument documents;
+- spreadsheets;
+- presentations;
+- archives;
+- email-like files;
+- embedded metadata;
+- MIME detection.
+
+Run Tika in a separate process or optional container with explicit size, time, recursion, and memory limits. Do not expose an unrestricted Tika server.
+
+### Core document model
+
+Store:
+
+- original file hash;
+- MIME type;
+- file metadata;
+- extracted text;
+- page/slide/sheet coordinates;
+- extraction errors;
+- OCR status;
+- source and license;
+- derivative references.
+
+## 5. Video and audio
+
+### yt-dlp metadata connector
+
+Use yt-dlp as an optional metadata and permitted-media connector. It supports many public video/audio sites and exposes titles, channels, dates, descriptions, chapters, subtitles, and source URLs.
+
+Default behavior:
+
+- metadata first;
+- captions where permitted;
+- original-source links;
+- no automatic downloading;
+- no DRM bypass;
+- no credential harvesting;
+- user-controlled local download only.
+
+The connector should expose a clear “metadata only,” “captions,” and “download local copy” mode.
+
+### whisper.cpp worker
+
+Use whisper.cpp as an optional local transcription worker because it supports CPU-only inference, quantization, VAD, and multiple platforms.
+
+Use it for:
+
+- user-provided media;
+- permitted local downloads;
+- live audio that the user is authorized to process;
+- timestamped transcript segments.
+
+Transcripts must link back to exact time ranges. Transcription is an interpretation and must not be treated as verbatim certainty.
+
+### FFmpeg worker
+
+FFmpeg should be an optional worker for:
+
+- converting user-provided media;
+- extracting audio;
+- generating low-bandwidth previews;
+- segmenting local recordings;
+- normalizing formats.
+
+It should not be required for the basic dashboard.
+
+## 6. OCR and image analysis
+
+### Tesseract connector
+
+Tesseract is an appropriate free/local OCR option for images and scanned documents. Use it as an optional worker with language packs selected by the workspace.
+
+Store:
+
+- OCR text;
+- language and model;
+- confidence;
+- bounding boxes;
+- source image hash;
+- page or region;
+- preprocessing steps.
+
+OCR results must be displayed as extracted text, not silently merged into source text.
+
+### Image metadata
+
+Implement deterministic image handling before AI vision:
+
+- EXIF metadata;
+- perceptual hash;
+- dimensions;
+- MIME detection;
+- duplicate detection;
+- reverse-reference links;
+- optional thumbnails;
+- user-controlled stripping of metadata for exports.
+
+## 7. Entity and relationship intelligence
+
+### Use a general graph model
+
+Synoptic needs entities and relationships for all fields, not just cybersecurity.
+
+Entities can include:
+
+- people;
+- organisations;
+- companies;
+- projects;
+- products;
+- software;
+- places;
+- countries and territories;
+- events;
+- incidents;
+- laws;
+- standards;
+- vessels;
+- aircraft;
+- datasets;
+- claims;
+- media objects.
+
+Relationships must have:
+
+- subject;
+- predicate;
+- object;
+- source evidence;
+- observed time;
+- confidence;
+- creator;
+- status;
+- contradiction links.
+
+### STIX/MISP/OpenCTI compatibility
+
+Do not install OpenCTI or MISP as required Synoptic services. They are large systems with domain-specific models and deployment costs.
+
+Instead, implement optional import/export adapters for:
+
+- STIX 2.1 bundles;
+- TAXII collections;
+- MISP events and objects;
+- OpenCTI feeds where configured.
+
+Borrow from OpenCTI:
+
+- graph relationships;
+- structured entities;
+- investigation views;
+- labels and taxonomies;
+- exportable investigations.
+
+Borrow from MISP:
+
+- signed and shareable intelligence;
+- warning lists;
+- taxonomies;
+- granular sharing controls;
+- API-driven workflows.
+
+Use these as interoperability formats, not as Synoptic’s complete product model.
+
+## 8. OSINT and investigation capabilities
+
+### Integrate as controlled connectors
+
+Synoptic should support research connectors for:
+
+- DNS and certificate transparency;
+- domain and IP metadata;
+- public repository activity;
+- public corporate registries;
+- sanctions and public watchlists;
+- public datasets;
+- archive captures;
+- image and document analysis;
+- public social and federated sources;
+- geospatial data;
+- public event feeds.
+
+Each connector must declare:
+
+- required credentials;
+- domains contacted;
+- data collected;
+- rate limits;
+- whether it is passive or active;
+- legal and usage limitations;
+- output schema;
+- resource cost.
+
+### SpiderFoot and Aleph lessons
+
+SpiderFoot demonstrates modular OSINT collection, correlation rules, CLI/API operation, and SQLite-backed results.
+
+Aleph demonstrates document and entity search, dataset containers, secure upload workflows, relationship graphs, timelines, and cross-dataset comparisons.
+
+Synoptic should borrow those product ideas, not embed either platform as a dependency.
+
+### Do not add
+
+Do not add active scanning, exploitation, credential attacks, or intrusive collection. Synoptic is a public-source research and awareness platform. Connectors must remain passive unless a user explicitly configures an authorized external data source.
+
+## 9. Geospatial intelligence
+
+### MapLibre
+
+Use MapLibre for the map UI because it is open source, cross-platform, and can render vector or raster tiles.
+
+The map layer must support:
+
+- markers;
+- tracks;
+- polygons;
+- uncertainty circles;
+- time sliders;
+- source filters;
+- country and language overlays;
+- offline tile packages;
+- attribution;
+- low-bandwidth rendering.
+
+### OpenStreetMap
+
+Use OpenStreetMap data with proper attribution and license handling.
+
+Use Nominatim for low-volume, user-triggered geocoding only, with caching and a switchable provider. Do not send periodic or bulk requests to the public Nominatim service.
+
+Use Overpass for targeted read-only queries. For larger areas or repeated use, allow a self-hosted or downloadable regional dataset.
+
+### GeoJSON
+
+Make GeoJSON the interchange format for public geospatial observations and map layers.
+
+### Public geographic connectors
+
+Add optional connectors for:
+
+- GDACS disaster alerts;
+- USGS earthquake feeds;
+- NASA FIRMS fire detections;
+- ReliefWeb reports and disaster records;
+- weather and severe-weather providers;
+- user-provided KML, GeoJSON, GPX, CSV, and shapefiles converted locally.
+
+These are global situational-awareness inputs, not military targeting data.
+
+## 10. Global public-data connectors
+
+The first connector pack should be international and balanced:
+
+| Connector | Purpose | Key requirement | Default |
+| --- | --- | --- | --- |
+| GDELT | Global news/event discovery | None for basic APIs | Enabled as optional source |
+| SearXNG | Multilingual web discovery | Configured instance | Optional |
+| Wikidata | Multilingual entities and aliases | None | Optional |
+| Common Crawl | Historical public-page recovery | None | On demand |
+| GDACS | Global disaster alerts | None | Optional |
+| USGS | Global earthquake data | None | Optional |
+| NASA FIRMS | Satellite fire detections | Free MAP_KEY | Optional |
+| ReliefWeb | Humanitarian reports/disasters | Approved appname | Optional |
+| OSM/Overpass | Global geographic context | Rate limits/self-hosting | Optional |
+| Open-Meteo or national weather feeds | Weather and forecasts | Provider-specific | Optional |
+| Public government feeds | Country-specific official data | Varies | User/workspace selected |
+| Public broadcasters and local media | Regional coverage | Source-specific | User-discovered |
+
+No connector should be called “the global truth.” Each must expose its country, language, scope, limitations, and data provenance.
+
+## 11. Scheduling and collection
+
+### APScheduler
+
+Use a persistent scheduler for:
+
+- interval collection;
+- cron schedules;
+- one-time research jobs;
+- WebSub renewals;
+- archive checks;
+- alert evaluation;
+- report generation;
+- cleanup and retention.
+
+The scheduler must store jobs in SQLite by default, use explicit stable IDs, survive restarts, and handle missed runs with configurable misfire policy.
+
+### Collection policy
+
+Every source gets:
+
+- schedule;
+- timeout;
+- concurrency limit;
+- rate limit;
+- retry count;
+- exponential backoff;
+- conditional request state;
+- last success;
+- last failure;
+- next attempt;
+- bytes and latency;
+- parser version;
+- health status.
+
+Manual “Run update” may override backoff once, but it must show that it did so.
+
+## 12. Alerts and notifications
+
+### Core
+
+Implement in-app alerts first:
+
+- new matching observation;
+- source failure;
+- contradiction;
+- geographic event;
+- keyword/entity match;
+- threshold change;
+- scheduled digest;
+- collection gap.
+
+### Web Push
+
+The PWA can use the browser Push API for opt-in notifications. Subscriptions are sensitive capability URLs and require CSRF protection and secure storage.
+
+### ntfy
+
+ntfy is the preferred optional notification connector because it can be self-hosted, supports simple HTTP publishing, works with limited connectivity, and can deliver to mobile clients.
+
+### Matrix
+
+Matrix is a useful optional collaboration and secure notification connector. It supports client-server synchronization, access tokens, and optional end-to-end encryption.
+
+Do not require Matrix for the core application.
+
+## 13. Authentication, secrets, and encryption
+
+### Single-user default
+
+A local single-user installation should work without an external identity provider.
+
+It still needs:
+
+- local account or installation password;
+- secure session cookies;
+- CSRF protection for state changes;
+- rate limits on login and upload;
+- role separation if multiple users are enabled;
+- secure file permissions;
+- audit events.
+
+### Optional multi-user
+
+Add OIDC support later for installations that need accounts, teams, or institutional deployment. Do not make an external identity provider mandatory.
+
+### API keys
+
+Never store raw API keys in ordinary source configuration records.
+
+Use:
+
+- environment variables for simple deployments;
+- encrypted local secret storage for the single-user mode;
+- OpenBao integration as an optional advanced secret backend;
+- redacted logs;
+- key rotation and delete controls.
+
+OpenBao is suitable for installations needing centralized, auditable, identity-based secret management. It should not be part of the default stack.
+
+### Sensitive exports
+
+Use age-compatible encryption for:
+
+- whistleblowing submissions;
+- encrypted research bundles;
+- API-key exports;
+- private workspace backups;
+- secure handoff packages.
+
+Encryption keys must not be stored beside the encrypted bundle.
+
+## 14. Offline and field operation
+
+### Required
+
+The frontend must provide:
+
+- service-worker caching;
+- cached workspace shell;
+- cached recent observations;
+- offline search over the local cache;
+- queued notes and source edits;
+- replay after reconnect;
+- sync cursors;
+- conflict detection;
+- low-bandwidth automatic adaptation;
+- manual export of a field briefing.
+
+### Local storage
+
+Use IndexedDB for browser-side cache and queues. Keep SQLite as the authoritative server-side store.
+
+### Synchronization model
+
+Use:
+
+- workspace ID;
+- client ID;
+- monotonic cursor;
+- changed-since API;
+- idempotency keys;
+- last-write or explicit conflict handling;
+- upload queue;
+- retry state;
+- local audit trail.
+
+## 15. Access resilience
+
+Implement a connector abstraction for:
+
+- user-owned HTTP proxy;
+- Tor SOCKS proxy;
+- remote collector;
+- alternate source mirror;
+- cached archive;
+- local file import;
+- delayed upload;
+- store-and-forward bundles.
+
+The platform may help users reach lawful public data through configured routes. It must not bypass authentication, DRM, paywalls, access controls, or source restrictions.
+
+The UI must report:
+
+- direct route failed;
+- proxy route succeeded;
+- archive used;
+- content is stale;
+- source unavailable;
+- source blocked or rate-limited.
+
+## 16. Live sources
+
+Live source support should be metadata-and-link based by default:
+
+- official HLS/DASH/embed URL;
+- stream title and provider;
+- start time;
+- current status;
+- language;
+- transcript availability;
+- authorized player link.
+
+Use hls.js or the native browser player only where the provider permits it. Do not restream third-party content or bypass DRM.
+
+Live inputs should be normalized into observations:
+
+- stream started;
+- stream ended;
+- title changed;
+- description changed;
+- transcript segment available;
+- source unavailable.
+
+## 17. Whistleblowing and sensitive submissions
+
+This must be a separate security boundary, not a feature bolted into ordinary source ingestion.
+
+Required design:
+
+- separate submission route and storage;
+- encryption before persistence where possible;
+- minimal metadata;
+- no analytics;
+- no third-party media;
+- strict file-size/type limits;
+- malware scanning in isolation;
+- submission receipt and follow-up token;
+- safe journalist/admin workflow;
+- audit trail without revealing submission contents;
+- secure deletion and retention policies.
+
+SecureDrop and GlobaLeaks are references for workflow and threat modelling. Synoptic should not claim to replace them until the secure submission path has been independently audited.
+
+## 18. Resource assessment
+
+Automatic assessment should drive:
+
+- polling frequency;
+- media loading;
+- transcription availability;
+- OCR worker activation;
+- map detail;
+- result size;
+- cache strategy;
+- sync batch size;
+- concurrent connectors.
+
+Assessment inputs:
+
+- CPU and memory;
+- browser capabilities;
+- storage;
+- connection type;
+- latency;
+- bandwidth;
+- online/offline state;
+- server capacity;
+- worker availability.
+
+No heavy service should be silently activated on a low-resource device.
+
+## 19. What belongs in the default deployment
+
+Default:
+
+- FastAPI backend;
+- Preact frontend;
+- SQLite;
+- SQLite FTS5;
+- source/observation/evidence tables;
+- scheduler;
+- RSS/Atom, webpage, JSON, sitemap, local-file connectors;
+- source discovery;
+- global metadata and language fields;
+- OPML import/export;
+- basic maps with configurable tiles;
+- in-app alerts;
+- PWA cache;
+- backups and exports;
+- CLI administration.
+
+Optional profiles:
+
+- SearXNG;
+- GDELT;
+- Common Crawl;
+- Tika;
+- Tesseract;
+- whisper.cpp;
+- FFmpeg;
+- MapLibre tile server;
+- ntfy;
+- Matrix;
+- OpenBao;
+- OpenSearch;
+- Postgres;
+- object storage;
+- local translation;
+- local embeddings;
+- STIX/TAXII/MISP/OpenCTI adapters.
+
+## 20. What must not become mandatory
+
+Do not make these mandatory:
+
+- paid APIs;
+- a cloud account;
+- an external database;
+- a vector database;
+- an LLM;
+- a translation API;
+- a single search engine;
+- a single news provider;
+- US or European sources;
+- English;
+- SearXNG;
+- OpenCTI;
+- MISP;
+- Aleph;
+- SpiderFoot;
+- Tika;
+- FFmpeg;
+- a GPU;
+- a dedicated map server;
+- a third-party notification service.
+
+## 21. Recommended implementation order
+
+### Batch 1 — Global data foundation
+
+- Add source country, territory, language, script, region, source category, and coverage fields.
+- Add observation language and geographic scope.
+- Fix source lineage and syndicated-copy detection.
+- Add SQLite FTS5.
+- Add search API with language, region, source, and date filters.
+- Add provenance records inspired by W3C PROV-DM.
+- Add source-diversity metrics.
+
+### Batch 2 — Discovery and global coverage
+
+- Add multilingual query expansion.
+- Add source candidate discovery.
+- Add SearXNG connector.
+- Add GDELT connector.
+- Add Wikidata entity enrichment.
+- Add Common Crawl historical lookup.
+- Add transparent query and ranking explanations.
+
+### Batch 3 — Scheduler and reliability
+
+- Add persistent scheduling.
+- Add retries and exponential backoff.
+- Add collection locks.
+- Add source health history.
+- Add job inspection and manual retry.
+- Add cleanup and retention policies.
+
+### Batch 4 — Documents and media
+
+- Add local file ingestion.
+- Add Tika worker.
+- Add Tesseract worker.
+- Add yt-dlp metadata connector.
+- Add whisper.cpp worker.
+- Add FFmpeg worker for local/permitted media.
+- Add timestamped transcript and OCR evidence.
+
+### Batch 5 — Maps and public data
+
+- Add MapLibre view.
+- Add GeoJSON layer model.
+- Add OSM geocoding with provider abstraction and cache.
+- Add GDACS, USGS, NASA FIRMS, ReliefWeb and weather connectors.
+- Add country/language coverage map.
+- Add offline field map export.
+
+### Batch 6 — Alerts and collaboration
+
+- Add alert rules.
+- Add in-app alert queue.
+- Add Web Push.
+- Add ntfy connector.
+- Add optional Matrix connector.
+- Add scheduled briefings and exports.
+
+### Batch 7 — Identity and sensitive workflows
+
+- Add local authentication.
+- Add role model.
+- Add encrypted secret storage.
+- Add optional OpenBao backend.
+- Add age-encrypted bundles.
+- Build the separate whistleblowing subsystem only after threat modelling and security review.
+
+### Batch 8 — Interoperability and scale
+
+- Add STIX 2.1/TAXII import/export.
+- Add MISP adapter.
+- Add OpenCTI adapter.
+- Add optional Postgres and OpenSearch profiles.
+- Add object-storage profile.
+- Add connector SDK and permission manifest.
+- Add complete deployment qualification.
+
+## Final recommendation
+
+Synoptic should become a global observation platform with a small local core and optional capability packs.
+
+The core should be:
+
+- multilingual-aware;
+- source-diverse;
+- evidence-preserving;
+- searchable;
+- offline-capable;
+- geographically aware;
+- free-first;
+- inspectable;
+- deployable on weak hardware.
+
+The optional packs should add search engines, public-data providers, media processing, translation, maps, notifications, secret management, and interoperability without making any provider or country the default worldview.
+
+The most important next technical work is not another feed connector. It is the global data foundation:
+
+1. observation and provenance schema;
+2. language/region/source metadata;
+3. SQLite FTS5 search;
+4. source lineage and deduplication;
+5. transparent source-diversity and coverage metrics;
+6. multilingual discovery.
+
+Without that foundation, adding more providers only creates a larger, more opaque dashboard.
