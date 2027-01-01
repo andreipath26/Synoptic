@@ -861,15 +861,30 @@ def search_items(
     has_evidence: bool | None = None,
     confidence_min: float | None = Query(default=None, ge=0, le=1),
     entity_id: int | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    radius_km: float | None = Query(default=None, ge=0, le=500),
 ) -> list[Item]:
     # ``search_items`` is reused by command and research routes as a normal
     # Python function, where FastAPI defaults remain Query objects.
     if not isinstance(confidence_min, (int, float)):
         confidence_min = None
+    if not isinstance(latitude, (int, float)):
+        latitude = None
+    if not isinstance(longitude, (int, float)):
+        longitude = None
+    if not isinstance(radius_km, (int, float)):
+        radius_km = None
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
         raise HTTPException(404, "Workspace not found")
-    terms = [term for term in re.findall(r"[^\s]+", q) if term]
-    fts_query = " AND ".join('"' + term.replace('"', '""') + '"' for term in terms)
+    raw_query = str(q).strip()
+    # Preserve explicit quoted phrases and OR expressions; plain terms remain
+    # an AND query for predictable bounded search.
+    if '"' in raw_query or re.search(r"\sOR\s", raw_query, re.I):
+        fts_query = raw_query
+    else:
+        terms = [term for term in re.findall(r"[^\s]+", raw_query) if term]
+        fts_query = " AND ".join('"' + term.replace('"', '""') + '"' for term in terms)
     filters = ["i.workspace_id = ?", "item_search MATCH ?"]
     params: list = [workspace_id, fts_query]
     if language:
@@ -903,6 +918,15 @@ def search_items(
     if entity_id is not None:
         filters.append("EXISTS (SELECT 1 FROM item_entities ie WHERE ie.item_id = i.id AND ie.entity_id = ?)")
         params.append(entity_id)
+    if latitude is not None or longitude is not None or radius_km is not None:
+        if latitude is None or longitude is None or radius_km is None:
+            raise HTTPException(400, "latitude, longitude, and radius_km must be supplied together")
+        filters.append(
+            "EXISTS (SELECT 1 FROM item_locations il JOIN locations l ON l.id = il.location_id "
+            "WHERE il.item_id = i.id AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL "
+            "AND ((l.latitude - ?) * (l.latitude - ?) + (l.longitude - ?) * (l.longitude - ?)) <= ? * ? )"
+        )
+        params.extend([latitude, latitude, longitude, longitude, radius_km / 111.0, radius_km / 111.0])
     params.append(limit)
     try:
         result_rows = rows(
@@ -923,13 +947,22 @@ def time_series(workspace_id: int, bucket: str = Query("day", pattern="^(hour|da
         raise HTTPException(404, "Workspace not found")
     formats = {"hour": "%Y-%m-%dT%H", "day": "%Y-%m-%d", "week": "%Y-W%W", "month": "%Y-%m"}
     date_format = formats[bucket]
-    return [dict(row) for row in rows(
+    raw = [dict(row) for row in rows(
         f"""SELECT strftime('{date_format}', COALESCE(published_at, collected_at)) AS bucket,
                    COUNT(*) AS observations, COUNT(DISTINCT source_id) AS sources,
                    COUNT(DISTINCT country) AS countries
             FROM items WHERE workspace_id = ? GROUP BY bucket
             ORDER BY bucket DESC LIMIT ?""", (workspace_id, limit)
     )]
+    raw.reverse()
+    previous = None
+    for point in raw:
+        current = int(point["observations"] or 0)
+        point["delta"] = current - (previous if previous is not None else 0)
+        point["change_percent"] = None if not previous else round((point["delta"] / previous) * 100, 2)
+        point["change_point"] = bool(previous and (current >= previous * 2 or current <= previous / 2))
+        previous = current
+    return list(reversed(raw))
 
 
 @app.get("/api/workspaces/{workspace_id}/analysis/source-comparison")
@@ -1155,6 +1188,42 @@ def area_awareness_route(workspace_id: int, latitude: float, longitude: float, r
 @app.post("/api/workspaces/{workspace_id}/route-awareness")
 def route_awareness_route(workspace_id: int, payload: dict) -> dict:
     return route_awareness(workspace_id, payload)
+
+
+@app.post("/api/workspaces/{workspace_id}/items/{item_id}/relations", status_code=201)
+def create_item_relation(workspace_id: int, item_id: int, payload: dict) -> dict:
+    related_id = int(payload.get("related_item_id", 0))
+    relation_type = str(payload.get("relation_type", "supersedes")).strip()
+    if not rows("SELECT id FROM items WHERE id = ? AND workspace_id = ?", (item_id, workspace_id)) or not rows("SELECT id FROM items WHERE id = ? AND workspace_id = ?", (related_id, workspace_id)):
+        raise HTTPException(404, "Both items must belong to the workspace")
+    if item_id == related_id:
+        raise HTTPException(400, "An item cannot relate to itself")
+    execute("INSERT OR IGNORE INTO item_relations(workspace_id, item_id, related_item_id, relation_type, confidence, rationale) VALUES (?, ?, ?, ?, ?, ?)", (workspace_id, item_id, related_id, relation_type, float(payload.get("confidence", 1.0)), str(payload.get("rationale", ""))))
+    return dict(rows("SELECT * FROM item_relations WHERE workspace_id = ? AND item_id = ? AND related_item_id = ? AND relation_type = ?", (workspace_id, item_id, related_id, relation_type))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/items/{item_id}/relations")
+def list_item_relations(workspace_id: int, item_id: int) -> list[dict]:
+    if not rows("SELECT id FROM items WHERE id = ? AND workspace_id = ?", (item_id, workspace_id)):
+        raise HTTPException(404, "Item not found")
+    return [dict(row) for row in rows("SELECT * FROM item_relations WHERE workspace_id = ? AND (item_id = ? OR related_item_id = ?) ORDER BY created_at DESC", (workspace_id, item_id, item_id))]
+
+
+@app.get("/api/workspaces/{workspace_id}/research/report")
+def cited_research_report(workspace_id: int, q: str = Query(min_length=1, max_length=500), limit: int = Query(25, ge=1, le=100)) -> dict:
+    packet = research_packet(workspace_id, q, limit)
+    item_ids = [item["id"] for item in packet["observations"]]
+    claims = verification_workspace(workspace_id)["claims"]
+    return {
+        "title": f"Synoptic research report: {q}",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "question": q,
+        "observations": packet["observations"],
+        "evidence": packet["evidence"],
+        "claims": claims,
+        "citations": [{"item_id": item_id, "citation": f"[{index}]", "url": next((item["url"] for item in packet["observations"] if item["id"] == item_id), None)} for index, item_id in enumerate(item_ids, start=1)],
+        "policy": "This report is a deterministic evidence packet. It does not add unsupported conclusions.",
+    }
 
 
 @app.post("/api/workspaces/{workspace_id}/{workflow_type}", status_code=201)

@@ -413,6 +413,19 @@ def init_db() -> None:
                 UNIQUE(workspace_id, item_id)
             );
 
+            CREATE TABLE IF NOT EXISTS item_relations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                related_item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                relation_type TEXT NOT NULL,
+                confidence REAL NOT NULL DEFAULT 1.0,
+                rationale TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(item_id, related_item_id, relation_type),
+                CHECK(item_id <> related_item_id)
+            );
+
             CREATE TABLE IF NOT EXISTS follows (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,

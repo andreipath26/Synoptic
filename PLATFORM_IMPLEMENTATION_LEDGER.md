@@ -79,7 +79,7 @@ the application or API and has test or repeatable implementation evidence.
 | Source text/extraction/inference/model/user-note labels | Implemented | Evidence records now carry explicit role, origin, transformation, model, creator, confidence, and parent-evidence fields; raw observations and provenance remain linked. |
 | Claims and claim/evidence links | Implemented | Claims service, persistence, REST creation/listing, evidence links, and tests. |
 | Corroboration and contradiction | Implemented | Explicit support, contradiction, neutral stance, mixed-evidence status, rationale, and API-linked evidence. |
-| Source history/change/supersession/staleness | Partial | Source creation, updates, and deletion are persisted in source_history alongside health timestamps, hashes, raw observations, and runs; content-level supersession views remain. |
+| Source history/change/supersession/staleness | Partial | Source creation, updates, and deletion are persisted in source_history; explicit item relations now preserve supersedes/revision links alongside health timestamps, hashes, raw observations, and runs. Automatic content-diff and staleness views remain. |
 | Entity and knowledge graph | Implemented | Alias-aware deterministic normalized entities, stable IDs, aliases, confidence, provenance, relationship normalization, rebuild persistence, graph endpoint, and tests exist; translation/history remain. |
 | Event clustering | Implemented | Deterministic clusters and explainable incident suggestions are available through tested services and REST endpoints; reviewed incident lifecycle remains. |
 | Verification view | Implemented | Research Desk now exposes a verification workspace backed by claims, explicit evidence links, annotations, statuses, and a policy boundary; a larger report-review editor remains. |
@@ -88,13 +88,13 @@ the application or API and has test or repeatable implementation evidence.
 
 | Capability | Status | Boundary |
 |---|---|---|
-| Universal search | Partial | FTS indexes normalised items, including imported documents/media; modality-complete indexing does not. |
-| Advanced filters | Partial | Text/date/source/language/country, modality, observation type, evidence presence/confidence, and entity filters exist; Boolean/phrase semantics, semantic search, and location filters do not. |
+| Universal search | Partial | FTS indexes normalised items, including imported documents/media, with deterministic AND queries plus explicit quoted phrases/OR expressions; modality-complete indexing does not. |
+| Advanced filters | Partial | Text/date/source/language/country, modality, observation type, evidence presence/confidence, entity, and bounded location-radius filters exist; semantic and multilingual search remain. |
 | Multilingual handling | Planned | Language metadata can be carried; detection, translation, aliases, and translation provenance do not exist. |
-| Timelines/time series/change points | Partial | Timeline rows and deterministic hour/day/week/month summaries exist; event chronology review, spikes, comparisons, snapshots, and change points do not. |
+| Timelines/time series/change points | Partial | Timeline rows and deterministic hour/day/week/month summaries now include deltas, percentage changes, and conservative change-point flags; event chronology review, snapshots, and richer change-point analysis remain. |
 | Source/perspective comparison | Partial | Source comparison summarizes observations, countries, freshness, modality, and evidenced records; framing, omissions, and diversity controls do not. |
 | Geospatial primitives | Implemented | Conservative explicit-coordinate extraction, WGS84 validation, country/region normalization, provenance, distance, radius, geofence helpers, persisted locations, item links, and source-backed map markers are tested and exposed through the geospatial APIs. Geocoding remains intentionally absent. |
-| Cited reports/exports/briefings | Planned | No complete report/export/publishing pipeline. |
+| Cited reports/exports/briefings | Partial | `/research/report` produces a deterministic evidence packet with source citations, claims, evidence, and policy boundary; HTML/PDF authoring, review, and publishing remain. |
 
 ## Field, emergency, resilience, OSINT, profiles, and secure submissions
 
