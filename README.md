@@ -822,3 +822,29 @@ npm run dev
 The dashboard automatically assesses the browser and connection using available signals such as online state, connection quality, data-saver preference, device memory, CPU count, and viewport size. It reduces media and refresh traffic when resources are constrained and supports an offline shell through PWA caching.
 
 The production Docker image builds and serves the dashboard together with the FastAPI backend.
+
+### Linux desktop package
+
+The repository includes a Debian package build for the Synoptic GUI. It bundles
+the production dashboard and Python runtime dependencies, so a normal user does
+not need to create a virtual environment, install npm packages, or run pip.
+
+Build the installer from the repository:
+
+~~~bash
+./packaging/deb/build-deb.sh
+~~~
+
+Install and launch it:
+
+~~~bash
+sudo apt install ./synoptic_0.1.0_all.deb
+synoptic
+~~~
+
+Synoptic stores its local SQLite database under
+`~/.local/share/synoptic/synoptic.db`. The launcher starts the same local API
+used by the headless deployment and opens the bundled GUI in an application
+window when Chromium or Google Chrome is available, otherwise in the default
+browser. The exact GUI target is documented in
+[docs/design/SYNOPTIC_UI_REFERENCE.md](docs/design/SYNOPTIC_UI_REFERENCE.md).

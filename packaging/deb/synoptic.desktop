@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Synoptic
+Comment=User-configurable information monitoring workspace
+Exec=/usr/bin/synoptic
+Icon=synoptic
+Terminal=false
+Categories=Office;Network;Utility;
+Keywords=research;monitoring;sources;evidence;

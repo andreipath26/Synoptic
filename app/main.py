@@ -974,6 +974,6 @@ def _xml_escape(value: str) -> str:
 
 # The production image includes the lightweight frontend. Keeping this optional
 # lets the API remain usable during backend-only development and testing.
-FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+FRONTEND_DIST = Path(os.getenv("SYNOPTIC_FRONTEND_DIST", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
 if FRONTEND_DIST.exists():
     app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")

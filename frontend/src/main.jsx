@@ -68,12 +68,12 @@ function Timeline() {
 }
 
 function Sidebar({ mode, setMode, onAddSource, workspaces, workspaceId, onSelectWorkspace, onCreateWorkspace }) {
-  const items = [['⌂', 'Overview'], ['⌁', 'Timeline'], ['▤', 'Sources'], ['♧', 'Entities'], ['▱', 'Saved views'], ['♧', 'Alerts'], ['⚙', 'Settings']]
+  const items = [['⌂', 'Workspace', 'world'], ['⌁', 'Monitor', 'command'], ['⌕', 'Research', 'research'], ['▤', 'Sources', 'sources'], ['▱', 'Collections'], ['◇', 'Projects'], ['♧', 'Alerts'], ['▣', 'Reports'], ['⚙', 'Settings']]
   const activeWorkspace = workspaces.find(workspace => workspace.id === workspaceId)
   return <aside className="sidebar">
-    <div className="brand"><span className="brand-mark">◇</span><b>Synoptic</b></div>
+    <div className="brand"><span className="brand-mark">◇</span><div><b>Synoptic</b><small>See what matters.</small></div></div>
     <label className="workspace-select"><span className="workspace-mark">◇</span><div><b>{activeWorkspace?.name || 'Select workspace'}</b><small>Workspace</small></div><select aria-label="Select workspace" value={workspaceId || ''} onChange={event => onSelectWorkspace(Number(event.currentTarget.value))}>{workspaces.map(workspace => <option value={workspace.id} key={workspace.id}>{workspace.name}</option>)}</select></label>
-    <nav>{items.map(([icon, label]) => <button className={(label === 'Overview' && mode === 'world') || (label === 'Sources' && mode === 'sources') ? 'active' : ''} key={label} onClick={() => label === 'Overview' ? setMode('world') : label === 'Sources' ? setMode('sources') : null}><Icon>{icon}</Icon>{label}{label === 'Alerts' && <span className="nav-count">12</span>}</button>)}</nav>
+    <nav>{items.map(([icon, label, destination]) => <button className={destination === mode ? 'active' : ''} key={label} onClick={() => destination && setMode(destination)}><Icon>{icon}</Icon>{label}{label === 'Alerts' && <span className="nav-count">12</span>}</button>)}</nav>
     <div className="sidebar-section"><small>WORKSPACES</small>{workspaces.slice(0, 5).map((workspace, index) => <button key={workspace.id} onClick={() => onSelectWorkspace(workspace.id)}><span className={`workspace-bullet ${['cyan', 'purple', 'amber', 'green', 'cyan'][index]}`} />{workspace.name}</button>)}<button className="new-workspace-link" onClick={onCreateWorkspace}>＋ New workspace</button></div>
     <button className="add-source" onClick={onAddSource}><span>＋</span> Add source</button>
     <div className="sidebar-bottom"><span className="status-dot healthy" /><span>System operational</span><small>v0.1.0</small></div>
@@ -107,7 +107,7 @@ function Header({ mode, setMode, onUpdate, syncing, runtime, onAddSource, worksp
   return <>
     <header className="topbar"><div className="search"><Icon>⌕</Icon><input value={search} onInput={event => setSearch(event.currentTarget.value)} onKeyDown={event => { if (event.key === 'Enter') onSearch() }} placeholder="Search collected observations…" aria-label="Search collected observations" /><kbd>↵</kbd>{searchBusy && <span className="search-status">Searching…</span>}<VoiceCommand workspaceId={workspaceId} /></div><div className="top-actions"><span className={`runtime-badge ${runtime.mode}`} title={runtime.reason}>{runtime.label}</span><span className="synced"><i /> {runtime.mode === 'offline' ? 'Offline' : 'Ready'}</span><button aria-label="Notifications">♧<span className="notification-dot" /></button><button className="avatar">AR</button><span>⌄</span></div></header>
     <div className="workspace-head"><div><div className="eyebrow">USER-DEFINED MONITORING WORKSPACE</div><h1>{mode === 'sources' ? 'Sources' : 'Open Source Security'}</h1><p>{mode === 'sources' ? 'Manage, test, and export the sources feeding this workspace.' : 'See what matters across your selected sources.'}</p></div><div className="workspace-actions">{mode === 'sources' && <button className="secondary" onClick={onAddSource}>＋ Add source</button>}<button className="primary" onClick={onUpdate}>{syncing ? '↻ Updating…' : '↻ Run update'}</button></div></div>
-    <div className="mode-tabs" role="tablist">{[['command','Command Center','Maximum awareness'],['research','Research Desk','Evidence and analysis'],['world','World View','Flexible overview'],['sources','Sources','Ingestion and health']].map(([key, label, hint]) => <button key={key} className={mode === key ? 'active' : ''} onClick={() => setMode(key)} role="tab" aria-selected={mode === key}><b>{label}</b><small>{hint}</small></button>)}</div>
+    <div className="mode-tabs" role="tablist">{[['command','Command Center','Maximum situational awareness and information density'],['research','Research Desk','Deep investigation, analysis, and writing'],['world','Modular World View','A flexible, configurable overview that becomes your workspace'],['sources','Sources','Ingestion, provenance, and source health']].map(([key, label, hint], index) => <button key={key} className={mode === key ? 'active' : ''} onClick={() => setMode(key)} role="tab" aria-selected={mode === key}><span className="mode-letter">{String.fromCharCode(65 + index)}</span><b>{label}</b><small>{hint}</small></button>)}</div>
   </>
 }
 
@@ -200,3 +200,4 @@ function App() {
 }
 
 render(<App />, document.getElementById('root'))
+
