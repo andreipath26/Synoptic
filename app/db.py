@@ -1,14 +1,41 @@
 import os
+import json
 import sqlite3
 from pathlib import Path
 
 DATABASE_PATH = Path(os.getenv("SYNOPTIC_DATABASE", "synoptic.db"))
-DEFAULT_GLOBAL_SOURCES = [
-    ("GDELT Global Events", "https://data.gdeltproject.org/gdeltv2/lastupdate.txt", "gdelt", "multilingual", "global_aggregator"),
-    ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "rss", "en", "international_broadcaster"),
-    ("Deutsche Welle World", "https://rss.dw.com/rdf/rss-en-world", "rss", "en", "international_broadcaster"),
-    ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "rss", "en", "international_broadcaster"),
+CATALOG_PATH = Path(__file__).with_name("services") / "source_catalog.json"
+FALLBACK_GLOBAL_SOURCES = [
+    ("GDELT Global Events", "https://data.gdeltproject.org/gdeltv2/lastupdate.txt", "gdelt", "multilingual", "global_aggregator", False),
+    ("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "rss", "en", "international_broadcaster", False),
+    ("Deutsche Welle World", "https://rss.dw.com/rdf/rss-en-world", "rss", "en", "international_broadcaster", False),
+    ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "rss", "en", "international_broadcaster", False),
 ]
+
+
+def _default_global_sources() -> list[tuple[str, str, str, str, str, bool]]:
+    """Load the catalog's explicitly enabled first-run sources."""
+    try:
+        payload = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        selected = [record for record in payload.get("sources", []) if record.get("default_enabled")]
+        if selected:
+            return [
+                (
+                    str(record["name"]),
+                    str(record["url"]),
+                    str(record.get("kind", "rss")),
+                    ",".join(record.get("languages", [])),
+                    str(record.get("source_category", "unknown")),
+                    bool(record.get("primary_source", False)),
+                )
+                for record in selected
+            ]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return FALLBACK_GLOBAL_SOURCES
+
+
+DEFAULT_GLOBAL_SOURCES = _default_global_sources()
 
 
 def connect() -> sqlite3.Connection:
@@ -245,16 +272,16 @@ def init_db() -> None:
             )
         world_workspace = db.execute("SELECT id FROM workspaces WHERE name = ? ORDER BY id LIMIT 1", ("World Now",)).fetchone()
         if world_workspace:
-            for name, url, kind, language, category in DEFAULT_GLOBAL_SOURCES:
+            for name, url, kind, language, category, primary_source in DEFAULT_GLOBAL_SOURCES:
                 db.execute(
                     """INSERT OR IGNORE INTO sources(
                         workspace_id, name, url, kind, languages, source_category, primary_source
-                    ) VALUES (?, ?, ?, ?, ?, ?, 0)""",
-                    (world_workspace[0], name, url, kind, language, category),
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (world_workspace[0], name, url, kind, language, category, int(primary_source)),
                 )
                 db.execute(
-                    "UPDATE sources SET url = ?, kind = ?, languages = ?, source_category = ? WHERE workspace_id = ? AND name = ?",
-                    (url, kind, language, category, world_workspace[0], name),
+                    "UPDATE sources SET url = ?, kind = ?, languages = ?, source_category = ?, primary_source = ? WHERE workspace_id = ? AND name = ?",
+                    (url, kind, language, category, int(primary_source), world_workspace[0], name),
                 )
         db.execute(
             """INSERT OR IGNORE INTO scheduled_jobs
