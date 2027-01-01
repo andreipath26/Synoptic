@@ -76,6 +76,13 @@ def init_db() -> None:
                 coverage_countries TEXT NOT NULL DEFAULT '',
                 languages TEXT NOT NULL DEFAULT '',
                 source_category TEXT NOT NULL DEFAULT 'unknown',
+                source_family TEXT NOT NULL DEFAULT 'other',
+                data_role TEXT NOT NULL DEFAULT 'observation',
+                modality TEXT NOT NULL DEFAULT 'text',
+                access_mode TEXT NOT NULL DEFAULT 'public',
+                public_access INTEGER NOT NULL DEFAULT 1,
+                requires_api_key INTEGER NOT NULL DEFAULT 0,
+                license_notes TEXT NOT NULL DEFAULT '',
                 primary_source INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(workspace_id, url)
             );
@@ -106,6 +113,14 @@ def init_db() -> None:
                 item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
                 quote TEXT NOT NULL,
                 locator TEXT NOT NULL DEFAULT '',
+                evidence_type TEXT NOT NULL DEFAULT 'quote',
+                locator_type TEXT NOT NULL DEFAULT 'text',
+                source_url TEXT,
+                page INTEGER,
+                timestamp_start REAL,
+                timestamp_end REAL,
+                transformation TEXT NOT NULL DEFAULT 'direct_observation',
+                confidence REAL NOT NULL DEFAULT 1.0,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(item_id, quote, locator)
             );
@@ -254,6 +269,13 @@ def init_db() -> None:
         _ensure_column(db, "sources", "coverage_countries", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(db, "sources", "languages", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(db, "sources", "source_category", "TEXT NOT NULL DEFAULT 'unknown'")
+        _ensure_column(db, "sources", "source_family", "TEXT NOT NULL DEFAULT 'other'")
+        _ensure_column(db, "sources", "data_role", "TEXT NOT NULL DEFAULT 'observation'")
+        _ensure_column(db, "sources", "modality", "TEXT NOT NULL DEFAULT 'text'")
+        _ensure_column(db, "sources", "access_mode", "TEXT NOT NULL DEFAULT 'public'")
+        _ensure_column(db, "sources", "public_access", "INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(db, "sources", "requires_api_key", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(db, "sources", "license_notes", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(db, "sources", "primary_source", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(db, "items", "language", "TEXT")
         _ensure_column(db, "items", "script", "TEXT")
@@ -261,6 +283,14 @@ def init_db() -> None:
         _ensure_column(db, "items", "region", "TEXT")
         _ensure_column(db, "items", "geographic_scope", "TEXT")
         _ensure_column(db, "items", "observation_type", "TEXT NOT NULL DEFAULT 'text'")
+        _ensure_column(db, "evidence_fragments", "evidence_type", "TEXT NOT NULL DEFAULT 'quote'")
+        _ensure_column(db, "evidence_fragments", "locator_type", "TEXT NOT NULL DEFAULT 'text'")
+        _ensure_column(db, "evidence_fragments", "source_url", "TEXT")
+        _ensure_column(db, "evidence_fragments", "page", "INTEGER")
+        _ensure_column(db, "evidence_fragments", "timestamp_start", "REAL")
+        _ensure_column(db, "evidence_fragments", "timestamp_end", "REAL")
+        _ensure_column(db, "evidence_fragments", "transformation", "TEXT NOT NULL DEFAULT 'direct_observation'")
+        _ensure_column(db, "evidence_fragments", "confidence", "REAL NOT NULL DEFAULT 1.0")
         db.execute(
             """INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region)
                SELECT id, title, summary, matched_topics, language, country, region FROM items"""
@@ -306,3 +336,4 @@ def execute(query: str, params: tuple = ()) -> int:
     with connect() as db:
         cursor = db.execute(query, params)
         return cursor.lastrowid or 0
+
