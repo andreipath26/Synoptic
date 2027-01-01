@@ -26,7 +26,7 @@ class Workspace(BaseModel):
 class SourceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     url: HttpUrl
-    kind: Literal["rss", "webpage", "gdelt"] = "rss"
+    kind: Literal["rss", "webpage", "gdelt", "google_news"] = "rss"
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
@@ -38,7 +38,7 @@ class SourceCreate(BaseModel):
 class SourceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     url: HttpUrl | None = None
-    kind: Literal["rss", "webpage", "gdelt"] | None = None
+    kind: Literal["rss", "webpage", "gdelt", "google_news"] | None = None
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] | None = None
     languages: list[str] | None = None
@@ -67,6 +67,13 @@ class Source(BaseModel):
     source_category: str = "unknown"
     primary_source: bool = False
     refresh_interval_minutes: int = 60
+
+
+class GoogleNewsSourceCreate(BaseModel):
+    query: str = Field(min_length=1, max_length=300)
+    language: str = Field(default="en", min_length=2, max_length=10)
+    country: str = Field(default="US", min_length=2, max_length=3)
+    refresh_interval_minutes: int = Field(default=60, ge=1, le=10080)
 
 
 class Item(BaseModel):
