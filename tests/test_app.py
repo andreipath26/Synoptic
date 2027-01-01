@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 import httpx
 
 from app.main import app
-from app.services.rss import fetch_feed
+from app.services.rss import FeedItem, fetch_feed
 
 
 def test_health() -> None:
@@ -57,7 +57,7 @@ def test_default_workspace_and_feed_discovery() -> None:
         assert any(workspace["name"] == "World Now" for workspace in workspaces)
         world = next(workspace for workspace in workspaces if workspace["name"] == "World Now")
         sources = client.get(f"/api/workspaces/{world['id']}/sources").json()
-        assert any(source["name"] == "GDELT Global Discovery" for source in sources)
+        assert any(source["name"] == "GDELT Global Events" for source in sources)
         assert any(source["name"] == "BBC World" for source in sources)
         with patch("app.main.discover_feeds", return_value=[{"url": "https://example.com/rss.xml", "type": "application/rss+xml"}]) as discover:
             response = client.get("/api/discover", params={"url": "https://example.com"})
@@ -124,6 +124,26 @@ def test_gdelt_feed_uses_http_fallback_after_https_gateway_failure() -> None:
         result = fetch_feed("https://api.gdeltproject.org/feed")
     assert result.items == []
     assert request.call_args_list[1].args[0] == "http://api.gdeltproject.org/feed"
+
+
+def test_gdelt_event_source_ingests_through_the_workspace_pipeline() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Events"}).json()
+        source = client.post(
+            f"/api/workspaces/{workspace['id']}/sources",
+            json={"name": "GDELT", "url": "https://data.gdeltproject.org/gdeltv2/lastupdate.txt", "kind": "gdelt"},
+        ).json()
+        with patch("app.main.fetch_gdelt_events", return_value=[FeedItem(
+            title="GDELT event 040: Example actors",
+            url="https://example.org/event",
+            summary="Global event record near Example.",
+            published_at="20270101120000",
+            content_hash="gdelt-test",
+        )]):
+            result = client.post(f"/api/workspaces/{workspace['id']}/ingest")
+        assert result.status_code == 200
+        assert result.json()["inserted"] == 1
+        assert client.get(f"/api/workspaces/{workspace['id']}/items").json()[0]["title"].startswith("GDELT event")
 
 
 def test_search_evidence_research_packet_and_command_api() -> None:
