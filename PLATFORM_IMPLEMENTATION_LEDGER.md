@@ -1,143 +1,177 @@
 # Synoptic implementation ledger
 
-This ledger turns the repository documentation into an implementation checklist. The documentation is the authority for product scope. A capability is only marked complete when it is implemented, wired to real data, tested, and usable from the interface or documented API.
+Audit date: 2027-01-01
+
+This ledger reconciles the repository documentation with the implementation in
+the checkout. A capability is **Implemented** only when a real path is wired to
+the application or API and has test or repeatable implementation evidence.
 
 ## Status vocabulary
 
-- **Implemented** — working end to end with real data and tests.
-- **Partial** — a real foundation exists, but the documented workflow is incomplete.
-- **Planned** — documented requirement with no dependable implementation yet.
+- **Implemented** — working end to end for the stated scope.
+- **Partial** — a real usable foundation exists, but the documented workflow is incomplete.
+- **Planned** — documented requirement without a dependable implementation.
 
 ## Current platform baseline
 
-| Area | Status | Current evidence |
+| Area | Status | Evidence and boundary |
 |---|---|---|
-| Free-first deployment | Implemented | Debian package, Docker files, headless FastAPI runtime |
-| Workspace CRUD | Implemented | Workspace API and dashboard selection |
-| RSS/Atom collection | Implemented | Feed connector, health, retries, provenance |
-| Webpage collection | Implemented | Webpage connector and original links |
-| GDELT/public JSON collection | Partial | Real connectors exist; generic format coverage is still expanding |
-| Source catalog | Implemented | Curated catalog with family, role, access, and global metadata |
-| Live source directories | Implemented | Public registry search and one-click source addition |
-| Source health and ingestion runs | Implemented | Health, retries, scheduler state, failure history |
-| Evidence-linked items | Partial | Original URLs and collection metadata exist; full modality evidence model is incomplete |
-| Search | Partial | Deterministic workspace search exists; universal modality search is not complete |
-| Research packet | Partial | Evidence packet exists; full claims, annotations, contradictions, and reports are not complete |
-| Dashboard modes | Partial | Command Center, Research Desk, Modular World View, Sources are real; deeper mode workflows remain |
+| Free-first deployment | Implemented | FastAPI runtime, lightweight frontend, Debian packaging scripts, Docker configuration, and headless operation are present. |
+| Workspace CRUD | Implemented | Workspace create/list/update APIs and dashboard selection. |
+| Independent source collection | Implemented | Each enabled source is collected independently; failures, retries, health, raw observations, and run results are recorded per source. |
+| RSS/Atom collection | Implemented | Feed connector, normalisation, retries, provenance, and original links. |
+| Webpage collection | Partial | Webpage collection exists; change monitoring, snapshots, and supersession are not complete. |
+| Public JSON/GDELT collection | Partial | Real connectors exist; GDELT is only one connector and broad provider parity is incomplete. |
+| Universal HTTP ingestion | Implemented | `auto`, JSON, CSV, XML, CAP, sitemap, text, and Markdown paths use `fetch_universal`; common JSON envelopes are normalised. |
+| Local file import | Implemented | Multipart `/api/workspaces/{workspace_id}/imports/file` stores bounded uploads, hashes them, indexes items, and records source/raw/provenance links. |
+| Document extraction | Partial | Text, Markdown, HTML, CSV, JSON, PDF, DOCX, and ODT paths exist. Optional parsers, archives, spreadsheets, presentations, and complete locator persistence remain incomplete. |
+| Media ingestion | Partial | Remote/local audio/video metadata, MIME, duration where available, linked captions/transcripts, and timestamped caption observations exist. Speech-to-text, keyframes, and broad platform collectors do not. |
+| OCR | Partial | Optional Tesseract image OCR is implemented and tested; automatic image discovery and persisted image-region evidence are not. |
+| Source catalog | Implemented | Curated entries include family, role, modality, access, licensing, language, and coverage metadata. |
+| Live source directories | Implemented | Registry search and source-directory APIs expose public directory records for inspection/addition. |
+| Source health and ingestion runs | Implemented | Health, retries, scheduler state, failure history, raw observations, and run summaries are exposed. |
+| Common source contract | Partial | Identity, modality, access, licensing, raw payload, items, provenance, and health exist; complete deletion/update semantics and plugin SDK do not. |
+| Evidence-linked items | Implemented | URLs, hashes, raw observations, provenance, evidence fields, exact location records, claims, annotations, and API routes are tested; automatic parser-to-evidence creation remains a follow-up. |
+| Search | Partial | SQLite FTS and deterministic source/language/country/date filtering exist; universal modality, Boolean, semantic, location, evidence, and confidence search do not. |
+| Deterministic analysis | Implemented | Clustering, explainable incident suggestions, entity extraction, aliases, normalized relationships, timeline rows, graph API, rebuild/list APIs, and tests exist. |
+| Research packet | Partial | Research questions, search-backed packets, evidence, claims, annotations, support/contradiction links, verification status, and exact locations exist; reports and full project workflow remain. |
+| Dashboard modes | Partial | Command Center, Research Desk, Modular World View, source management, file import, and API-backed views exist; documented mode workflows are incomplete. |
 
-## Full documented scope
+## Universal source and ingestion system
 
-### A. Universal source and ingestion system
+| Capability | Status | Boundary |
+|---|---|---|
+| RSS/Atom | Implemented | Feed connector and tests. |
+| HTML/webpages/change monitoring | Partial | Collection exists; change detection and archival policy do not. |
+| JSON/JSON-LD | Partial | JSON envelopes and JSON-LD media metadata exist; generic JSON-LD graph extraction does not. |
+| XML/CAP | Implemented | Universal XML/CAP normalisation and tests. |
+| CSV/spreadsheets | Partial | CSV exists; XLS/XLSX and range semantics do not. |
+| Sitemaps/pagination | Partial | Sitemap extraction exists; general pagination traversal does not. |
+| Press releases, documentation, blogs, newsletters, forums | Partial | Reachable feeds/pages work; dedicated discovery/classification connectors do not. |
+| Public video/audio metadata | Partial | Generic remote/local media inspection works; platform-specific channel/playlist/radio collectors do not. |
+| Captions/transcript segments | Partial | Linked WebVTT/SRT/plain transcript parsing creates timestamped observations; automatic platform transcript acquisition is incomplete. |
+| Local speech-to-text | Planned | No dependable pipeline is wired. |
+| Image pages/galleries/screenshots/OCR | Partial | Local optional Tesseract OCR exists; gallery discovery, screenshot capture, metadata, and region evidence do not. |
+| PDF/office/Markdown/archives/spreadsheets/presentations | Partial | PDF, DOCX, ODT, Markdown, text, CSV, HTML, JSON exist; archives, XLS/XLSX, PPT/PPTX, and robust page/slide/sheet evidence do not. |
+| GitHub/GitLab/Forgejo | Planned | No repository connector/event workflow. |
+| Social/federated sources | Planned | No dependable connector set with terms/authentication/deletion handling. |
+| Webhooks/calendars/tasks/observability/scripts | Planned | No common ingestion interfaces. |
+| Local folders/mounted folders/bookmarks/notes/emails/submissions | Partial | Directory helper and single-file upload exist; the other integrations do not. |
+| Live streams/telemetry | Partial | Metadata and timestamp-ready observations exist; continuous windowed collection does not. |
+| Connector contract/plugin SDK | Partial | Connector result, raw payload, normalisation, health, provenance, and retries exist; stable third-party SDK/lifecycle/isolation do not. |
 
-- [ ] RSS and Atom
-- [ ] HTML pages and webpage change monitoring
-- [ ] JSON and JSON-LD
-- [ ] XML and CAP alerts
-- [ ] CSV and spreadsheet feeds
-- [ ] Sitemaps and pagination traversal
-- [ ] Press releases, documentation, blogs, newsletters, and public forums
-- [ ] YouTube/Vimeo/public video metadata
-- [ ] Captions and transcript segments
-- [ ] Local speech-to-text
-- [ ] Podcasts, radio, and public audio
-- [ ] Image pages, galleries, screenshots, and OCR
-- [ ] PDF, office documents, Markdown, archives, spreadsheets, and presentations
-- [ ] GitHub/GitLab/Forgejo repositories and events
-- [ ] Public social/federated sources through permitted access
-- [ ] Webhooks, calendars, tasks, observability systems, and custom scripts
-- [ ] Local folders, mounted folders, bookmarks, notes, emails, and user submissions
-- [ ] Live audio/video/telemetry streams with time-windowed observations
-- [ ] Common connector contract with raw payload, schema, provenance, health, licensing, and deletion behavior
-- [ ] Plugin SDK and connector manifest
+## Follow, research, incident, field, and idea workflows
 
-### B. Follow, research, incident, field, and idea workflows
+| Capability | Status | Boundary |
+|---|---|---|
+| Follow configurations | Planned | Topics and refresh schedules exist, but reusable follow definitions with entities, locations, rules, alerts, and retention do not. |
+| Research projects | Partial | Questions and packets exist; projects, annotations, claims, hypotheses, tasks, and reports do not. |
+| Incident lifecycle | Planned | Items/clusters exist; incident state, chronology, corroboration, contradiction, and archive lifecycle do not. |
+| Field mode | Planned | No distinct low-bandwidth/emergency workflow. |
+| Idea mode | Planned | No concept/argument/proposal/terminology workflow. |
+| Shared evidence across modes | Partial | Shared workspace items/raw observations/provenance provide a base; cross-mode workflows do not. |
 
-- [ ] Follow configurations with topics, entities, locations, rules, languages, schedules, alerts, and retention
-- [ ] Research projects with questions, evidence, annotations, claims, hypotheses, tasks, and reports
-- [ ] Incident lifecycle with first report, chronology, status, corroboration, contradiction, and archive
-- [ ] Field mode for low-bandwidth and emergency use
-- [ ] Idea mode for concepts, arguments, proposals, standards, and terminology evolution
-- [ ] Shared evidence between all modes without duplicate collection
+## Evidence, verification, and knowledge graph
 
-### C. Evidence, verification, and knowledge graph
+| Capability | Status | Boundary |
+|---|---|---|
+| Exact evidence locations | Partial | URL, file, page, paragraph, JSON path, CSV row, and media timestamp metadata are generated; automatic evidence-fragment persistence and slide/sheet/API/image-region locators are incomplete. |
+| Source text/extraction/inference/model/user-note labels | Partial | Raw observations, transformations, provenance, and model-input policy exist; the full typed distinction does not. |
+| Claims and claim/evidence links | Implemented | Claims service, persistence, REST creation/listing, evidence links, and tests. |
+| Corroboration and contradiction | Implemented | Explicit support, contradiction, neutral stance, mixed-evidence status, rationale, and API-linked evidence. |
+| Source history/change/supersession/staleness | Partial | Health timestamps, hashes, raw observations, and runs exist; history/supersession views do not. |
+| Entity and knowledge graph | Implemented | Deterministic normalized entities, aliases, confidence, provenance, relationship normalization, graph endpoint, and tests exist; translation/history remain. |
+| Event clustering | Implemented | Deterministic clusters and explainable incident suggestions are available through tested services and REST endpoints; reviewed incident lifecycle remains. |
+| Verification view | Partial | Claim/evidence status and exact location APIs exist; a dedicated full-screen verification workspace remains. |
 
-- [ ] Exact evidence locations: URL, page, slide, sheet range, timestamp, API record, commit, image region, file location
-- [ ] Source text versus extraction, inference, model output, and user note labels
-- [ ] Claim objects and claim-to-evidence links
-- [ ] Corroboration and contradiction records
-- [ ] Source history, content changes, supersession, and staleness
-- [ ] People, organisations, companies, products, technologies, places, incidents, events, ideas, documents, media, projects, repositories, and research questions
-- [ ] Aliases, translations, disambiguation, confidence, historical relationships, and user corrections
-- [ ] Event clustering and incident suggestions
-- [ ] Verification view with evidence explanation rather than opaque truth scores
+## Search, analysis, and presentation
 
-### D. Search, analysis, and presentation
+| Capability | Status | Boundary |
+|---|---|---|
+| Universal search | Partial | FTS indexes normalised items, including imported documents/media; modality-complete indexing does not. |
+| Advanced filters | Partial | Basic text/date/source/language/country filters exist; Boolean, phrase, entity, semantic, location, evidence, modality, and confidence filters do not. |
+| Multilingual handling | Planned | Language metadata can be carried; detection, translation, aliases, and translation provenance do not exist. |
+| Timelines/time series/change points | Partial | Basic timeline API exists; activity, spikes, comparisons, snapshots, and change points do not. |
+| Source/perspective comparison | Planned | Source metadata/coverage metrics exist; framing, omissions, comparison, and diversity controls do not. |
+| Geospatial primitives | Partial | Country/coverage/geographic-scope fields and directory discovery exist; geocoding, maps, geofences, affected areas, and route observations do not. |
+| Cited reports/exports/briefings | Planned | No complete report/export/publishing pipeline. |
 
-- [ ] Universal search over every supported modality
-- [ ] Boolean, phrase, entity, semantic, date, location, language, modality, evidence, and confidence filters
-- [ ] Multilingual detection, aliases, translation provenance, and original/translated display
-- [ ] Timelines, time series, activity, spikes, historical comparisons, and change points
-- [ ] Source comparison, perspective comparison, framing, omissions, and source diversity controls
-- [ ] Geographic extraction, geocoding, maps, geofences, affected areas, nearby source discovery, and route observations
-- [ ] Cited Markdown, HTML, PDF, JSON, CSV, evidence bundles, public dashboards, and recurring briefings
+## Field, emergency, resilience, OSINT, profiles, and secure submissions
 
-### E. Field, emergency, and resilience
+| Capability group | Status | Boundary |
+|---|---|---|
+| CAP and warning feeds | Partial | CAP parsing and some public connectors exist; broad national/local coverage is incomplete. |
+| Hazard/road/service/emergency layers | Planned | No complete layer model/source packs. |
+| Route and area awareness | Planned | No route calculation or source-age/confidence route workflow. |
+| Community reports and follow-up | Planned | No complete text/voice/media/location report workflow. |
+| Offline maps/cache/queued sync/resumable sync | Planned | No offline/resilience data layer. |
+| User-controlled alternate transport and outage diagnosis | Planned | No implementation. |
+| OSINT discovery | Partial | Catalog, live directories, web search, and Wikidata lookup exist; broad global discovery/ranking is incomplete. |
+| Passive infrastructure/public-record research | Planned | No dependable complete modules. |
+| Media forensics | Partial | Metadata, linked captions, timestamps, and optional OCR exist; keyframes, similarity, and source history do not. |
+| Profile schema and profile packs | Planned | No profile implementation. |
+| Collaboration and publishing controls | Partial | Local workspaces exist; roles, permissions, review, version history, audit, and controlled publishing do not. |
+| Whistleblowing and secure submissions | Planned | No isolated submission/reviewer/encryption/follow-up service. |
 
-- [ ] CAP and national/local warning feeds
-- [ ] Hazard, road, bridge, border, service, shelter, medical, water, food, power, and communications layers
-- [ ] Route and area awareness with source age, confidence, precision, and verification state
-- [ ] Community reports with text, voice, media, location, approximate location, anonymity, delayed upload, and follow-up
-- [ ] Offline maps, source lists, alerts, notes, local search, encrypted cache, queued uploads, and resumable sync
-- [ ] Direct, proxy, SOCKS, VPN, Tor, relay, remote collector, and delayed synchronization routes where user-controlled
-- [ ] Restriction/outage diagnosis and alternate authorized source resolution
+## Interfaces and deployment
 
-### F. OSINT and public-record research
+| Capability | Status | Boundary |
+|---|---|---|
+| REST API | Implemented | Workspaces, sources, discovery, ingestion, items, search, analysis, evidence, research, commands, exports, and local file import routes exist. |
+| WebSocket/SSE | Planned | No dependable streaming update interface. |
+| CLI/Python client | Planned | No supported client. |
+| Webhooks/scheduled jobs | Partial | Scheduled source jobs and scheduler loop exist; outbound webhooks/general automation do not. |
+| MCP server | Planned | No MCP server. |
+| Browser/mobile capture | Planned | No extension, bookmarklet, share target, or screenshot capture. |
+| Lightweight local/headless deployment | Implemented | Packaging/configuration supports lightweight local/headless operation; full cross-platform qualification remains. |
+| Hardware/network self-assessment | Planned | No adaptive self-assessment policy. |
 
-- [ ] Source and entity discovery across official, local, regional, academic, technical, public-record, social, and media sources
-- [ ] Passive domain and infrastructure metadata
-- [ ] Company, organisation, procurement, filings, regulatory, public contract, and public litigation research
-- [ ] Image/video metadata, OCR, captions, keyframes, similarity, source history, and timestamped evidence
-- [ ] Geospatial datasets, maps, imagery, transport, weather, infrastructure, and public event locations
-- [ ] Explicit passive-only boundary for defensive infrastructure research
+## Reconciled ingestion evidence
 
-### G. Profiles, collaboration, and publishing
+The recently completed ingestion work provides:
 
-- [ ] Profile schema and composable profile packs
-- [ ] Core profiles: Personal Awareness, Traveller, Journalist, OSINT Analyst, Researcher, Humanitarian Organisation, Emergency Management, Conflict Researcher, Critical Infrastructure, Cybersecurity Intelligence
-- [ ] Field, emergency, public-safety, business, infrastructure, and specialist profile library
-- [ ] Shared workspaces, roles, permissions, invitations, comments, assignments, review, version history, and audit history
-- [ ] Deliberate publishing controls and private-by-default research
+- universal HTTP normalisation for JSON envelopes, CSV, XML, CAP, sitemaps,
+  plain text, and Markdown;
+- a real multipart file-import API with a 25 MiB limit, safe storage, SHA-256,
+  raw observation, source, indexed items, and provenance;
+- local text, Markdown, HTML, CSV, JSON, PDF, DOCX, ODT, and image OCR paths;
+- typed optional-dependency errors instead of fabricated extraction;
+- remote/local audio-video metadata inspection without downloading remote media;
+- OpenGraph/JSON-LD media metadata, linked captions/transcripts, WebVTT/SRT
+  parsing, and timestamp-ready observations;
+- local directory helpers and frontend file/source-manifest controls;
+- source metadata for family, role, modality, access, licensing, language, and
+  geographic coverage.
 
-### H. Whistleblowing and secure submissions
+These are not a claim that every source class is complete. Optional parsers are
+not guaranteed in the minimal runtime, and media inspection does not yet provide
+local speech-to-text, video keyframes, visual analysis, or complete platform
+collectors.
 
-- [ ] Anonymous, confidential, and identified submission modes
-- [ ] Client-side or end-to-end encryption where possible
-- [ ] Separate submission and recipient/reviewer services
-- [ ] Secure follow-up with secret receipt/passphrase
-- [ ] Encrypted attachments and chain of custody
-- [ ] Reviewer triage, evidence inventory, claims, verification, publication decision, retention, and deletion state
+## Clearly scoped remaining work
 
-### I. Interfaces and deployment
+The next dependency-ordered work is:
 
-- [ ] REST API
-- [ ] WebSocket/SSE updates
-- [ ] CLI and Python client
-- [ ] Webhooks and scheduled jobs
-- [ ] MCP server
-- [ ] Browser extension, bookmarklet, mobile share target, and screenshot capture
-- [ ] Lightweight local and headless deployment
-- [ ] Hardware/network self-assessment and adaptive presentation
+1. Persist parser locator metadata as first-class evidence and type source text,
+   extraction, inference, model output, and user notes.
+2. Implement claims, annotations, claim/evidence links, corroboration,
+   contradiction, uncertainty, source history, and verification views.
+3. Extend clustering into reviewed events/incidents and expand the graph with
+   aliases, disambiguation, translations, corrections, and historical links.
+4. Complete modality/evidence search, multilingual handling, timelines,
+   time-series analysis, source comparison, and cited evidence-linked answers.
+5. Add cautious geospatial extraction/geocoding, maps, geofences, affected
+   areas, and source-backed route observations.
+6. Add the remaining ingestion classes: spreadsheets, presentations, archives,
+   repository events, social/federated sources, webhooks, calendars,
+   observability, local speech-to-text, keyframes, and image-region evidence.
+7. Implement Follow, Research, Incident, Field, and Idea workflows on shared
+   data, then add profiles, offline operation, queued/resumable sync, and field
+   layers.
+8. Add passive OSINT/public-record modules, reports, collaboration, CLI,
+   Python/MCP interfaces, browser/mobile capture, and controlled publishing.
+9. Build isolated secure-submission services and complete deployment,
+   dependency, cross-platform, and security qualification.
 
-## Required implementation order
-
-1. Stabilise the common source and evidence contract.
-2. Finish universal ingestion for documents, media, structured data, repositories, and local material.
-3. Implement claims, annotations, verification, event clustering, and the knowledge graph.
-4. Implement universal search, multilingual handling, timelines, and geospatial primitives.
-5. Implement Follow, Research, Incident, Field, and Idea workflows on shared data.
-6. Implement profiles and the field/emergency/offline/resilience layer.
-7. Implement OSINT modules, reports, collaboration, API/CLI/MCP, and capture tools.
-8. Implement isolated whistleblowing services and complete deployment qualification.
-
-No later batch should be described as complete while an earlier dependency remains partial.
-
+No item in this section is represented as complete. Each must be implemented,
+wired, tested, and documented before its status changes.

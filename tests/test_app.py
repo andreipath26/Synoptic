@@ -89,6 +89,24 @@ def test_local_file_import_indexes_document_and_preserves_provenance() -> None:
         assert items[0]["title"] == "Briefing"
         assert items[0]["observation_type"] == "document"
         assert items[0]["url"].startswith("file://")
+        evidence = client.get(f"/api/workspaces/{workspace['id']}/evidence", params={"item_id": items[0]["id"]}).json()
+        assert evidence and evidence[0]["evidence_type"] == "extraction"
+
+
+def test_claim_annotation_and_graph_api_are_real_workspace_operations() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Verification"}).json()
+        source = client.post(f"/api/workspaces/{workspace['id']}/sources", json={"name": "Evidence", "url": "https://example.test/feed"}).json()
+        with patch("app.main.collect_source") as collect:
+            collect.return_value = type("Result", (), {"items": [FeedItem("Observed event", "https://example.test/item", "The event happened", None, "claim-api-hash")], "etag": None, "last_modified": None, "raw_payload": "{}"})()
+            client.post(f"/api/workspaces/{workspace['id']}/ingest")
+        item = client.get(f"/api/workspaces/{workspace['id']}/items").json()[0]
+        evidence = client.post(f"/api/workspaces/{workspace['id']}/evidence", json={"item_id": item["id"], "quote": "The event happened", "locator": "paragraph 1"}).json()
+        claim = client.post(f"/api/workspaces/{workspace['id']}/claims", json={"statement": "The event happened", "origin": "extracted", "evidence_ids": [evidence["id"]]}).json()
+        assert claim["verification_status"] == "supported_by_evidence"
+        annotation = client.post(f"/api/workspaces/{workspace['id']}/annotations", json={"target_type": "claim", "target_id": claim["id"], "annotation_type": "question", "body": "Needs a second source"}).json()
+        assert annotation["target_type"] == "claim"
+        assert client.get(f"/api/workspaces/{workspace['id']}/graph").status_code == 200
 
 
 def test_default_workspace_and_feed_discovery() -> None:
