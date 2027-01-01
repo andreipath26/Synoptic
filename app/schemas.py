@@ -32,6 +32,7 @@ class SourceCreate(BaseModel):
     languages: list[str] = Field(default_factory=list)
     source_category: str = Field(default="unknown", max_length=80)
     primary_source: bool = False
+    refresh_interval_minutes: int = Field(default=60, ge=1, le=10080)
 
 
 class SourceUpdate(BaseModel):
@@ -43,6 +44,7 @@ class SourceUpdate(BaseModel):
     languages: list[str] | None = None
     source_category: str | None = Field(default=None, max_length=80)
     primary_source: bool | None = None
+    refresh_interval_minutes: int | None = Field(default=None, ge=1, le=10080)
 
 
 class Source(BaseModel):
@@ -64,6 +66,7 @@ class Source(BaseModel):
     languages: list[str] = Field(default_factory=list)
     source_category: str = "unknown"
     primary_source: bool = False
+    refresh_interval_minutes: int = 60
 
 
 class Item(BaseModel):
