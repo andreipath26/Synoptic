@@ -95,6 +95,86 @@ DIRECTORIES: tuple[DirectorySpec, ...] = (
         "Public machine-learning and research dataset directory.",
         "100,000+ datasets",
     ),
+    DirectorySpec(
+        "data-europa",
+        "European Data Portal",
+        "https://data.europa.eu/api/hub/search/datasets",
+        ("government", "economic", "environment", "public-health", "science", "geospatial"),
+        "European public datasets and data services.",
+        "millions of datasets",
+    ),
+    DirectorySpec(
+        "data-gouv-fr",
+        "data.gouv.fr",
+        "https://www.data.gouv.fr/api/1/datasets/",
+        ("government", "economic", "environment", "public-health", "science", "geospatial"),
+        "French public datasets, portals, and data services.",
+        "tens of thousands of datasets",
+    ),
+    DirectorySpec(
+        "openaire-graph",
+        "OpenAIRE Graph",
+        "https://api.openaire.eu/graph/v3/research-products",
+        ("science", "research", "knowledge", "software"),
+        "Open scholarly products, datasets, software, projects, and organisations.",
+        "400M+ research products",
+    ),
+    DirectorySpec(
+        "datacite-dois",
+        "DataCite research outputs",
+        "https://api.datacite.org/dois",
+        ("science", "research", "knowledge", "software", "geospatial"),
+        "Public metadata for datasets, software, and other research outputs.",
+        "millions of registered outputs",
+    ),
+    DirectorySpec(
+        "gbif-datasets",
+        "GBIF dataset registry",
+        "https://api.gbif.org/v1/dataset/search",
+        ("science", "research", "environment", "geospatial", "knowledge"),
+        "Global biodiversity datasets and publishing organisations.",
+        "tens of thousands of datasets",
+    ),
+    DirectorySpec(
+        "openml-datasets",
+        "OpenML datasets",
+        "https://www.openml.org/api/v1/json/data/list",
+        ("science", "research", "software", "knowledge"),
+        "Open machine-learning datasets and benchmark metadata.",
+        "thousands of datasets",
+    ),
+    DirectorySpec(
+        "europe-pmc",
+        "Europe PMC",
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
+        ("public-health", "science", "research", "knowledge"),
+        "Life-science publications, preprints, and biomedical metadata.",
+        "millions of publications",
+    ),
+    DirectorySpec(
+        "nasa-earthdata",
+        "NASA Earthdata Common Metadata Repository",
+        "https://cmr.earthdata.nasa.gov/search/granules.json",
+        ("environment", "geospatial", "science", "disaster", "events"),
+        "Earth-observation, climate, weather, and geospatial data granules.",
+        "millions of granules",
+    ),
+    DirectorySpec(
+        "common-crawl",
+        "Common Crawl index",
+        "https://index.commoncrawl.org/CC-MAIN-2025-30-index",
+        ("knowledge", "research", "software", "events"),
+        "Open web crawl indexes for reproducible research and discovery.",
+        "billions of indexed pages",
+    ),
+    DirectorySpec(
+        "internet-archive",
+        "Internet Archive advanced search",
+        "https://archive.org/advancedsearch.php",
+        ("knowledge", "science", "research", "events"),
+        "Public archive metadata for books, media, software, and documents.",
+        "hundreds of millions of records",
+    ),
 )
 
 
@@ -134,6 +214,20 @@ def _candidate(provider: DirectorySpec, record: Mapping[str, Any], index: int, f
     fields = _record_fields(record)
     name = _text(fields.get("name") or fields.get("title") or fields.get("portal_name") or fields.get("dataset_name"))
     url = _url(fields.get("url") or fields.get("website") or fields.get("site_url") or fields.get("landing_page") or fields.get("homepage") or fields.get("link"))
+    identifier = _text(fields.get("id") or fields.get("key") or fields.get("identifier") or fields.get("doi") or fields.get("pmid") or fields.get("did"))
+    if not url and identifier:
+        if provider.id == "gbif-datasets":
+            url = f"https://www.gbif.org/dataset/{identifier}"
+        elif provider.id in {"datacite-dois", "crossref-works"}:
+            url = f"https://doi.org/{identifier.removeprefix('https://doi.org/')}"
+        elif provider.id == "openalex-works":
+            url = identifier if identifier.startswith("http") else f"https://openalex.org/{identifier}"
+        elif provider.id == "europe-pmc":
+            url = f"https://europepmc.org/article/MED/{identifier}"
+        elif provider.id == "openml-datasets":
+            url = f"https://www.openml.org/d/{identifier}"
+        elif provider.id == "internet-archive":
+            url = f"https://archive.org/details/{identifier}"
     if not url:
         domain = _text(fields.get("domain") or fields.get("host"))
         url = _url(domain)
@@ -181,6 +275,26 @@ def _request(provider: DirectorySpec, query: str, limit: int, request_get: Any =
         params = {"query": query, "rows": min(limit, 100)}
     elif provider.id == "huggingface-datasets":
         params = {"search": query, "limit": min(limit, 100)}
+    elif provider.id == "data-europa":
+        params = {"q": query, "limit": min(limit, 100)}
+    elif provider.id == "data-gouv-fr":
+        params = {"q": query, "page_size": min(limit, 100)}
+    elif provider.id == "openaire-graph":
+        params = {"keywords": query, "size": min(limit, 100)}
+    elif provider.id == "datacite-dois":
+        params = {"query": query, "page[size]": min(limit, 100)}
+    elif provider.id == "gbif-datasets":
+        params = {"q": query, "limit": min(limit, 100)}
+    elif provider.id == "openml-datasets":
+        params = {"offset": 0, "limit": min(limit, 100)}
+    elif provider.id == "europe-pmc":
+        params = {"query": query or "OPEN_ACCESS:Y", "format": "json", "pageSize": min(limit, 100)}
+    elif provider.id == "nasa-earthdata":
+        params = {"keyword": query, "page_size": min(limit, 100)}
+    elif provider.id == "common-crawl":
+        params = {"url": query or "*", "output": "json", "matchType": "domain", "limit": min(limit, 100)}
+    elif provider.id == "internet-archive":
+        params = {"q": query or "mediatype:collection", "fl[]": ["title", "identifier", "description"], "output": "json", "rows": min(limit, 100)}
     response = request_get(provider.endpoint, params=params, timeout=20.0, follow_redirects=True, headers={"User-Agent": USER_AGENT})
     response.raise_for_status()
     return response.json()
