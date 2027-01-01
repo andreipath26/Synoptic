@@ -94,3 +94,19 @@ def test_invalid_structured_documents_raise_typed_format_errors():
         normalize_document("", filename="broken.csv")
     with pytest.raises(DocumentFormatError, match="Unsupported"):
         normalize_document(b"data", filename="data.bin")
+
+
+def test_image_ocr_uses_optional_tesseract_and_preserves_locator(monkeypatch):
+    class Result:
+        returncode = 0
+        stderr = ""
+
+    def fake_run(command, **kwargs):
+        output = __import__("pathlib").Path(command[2] + ".txt")
+        output.write_text("Text recovered from image", encoding="utf-8")
+        return Result()
+
+    monkeypatch.setattr("app.services.documents.subprocess.run", fake_run)
+    items = normalize_document(b"image bytes", filename="map.png", source_url="file:///map.png")
+    assert items[0].summary == "Text recovered from image"
+    assert items[0].locator_metadata["extraction"] == "ocr"
