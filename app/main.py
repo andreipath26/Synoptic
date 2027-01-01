@@ -1,6 +1,9 @@
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
+import re
+import sqlite3
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.responses import JSONResponse, Response
@@ -8,6 +11,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.db import connect, execute, init_db, rows
 from app.schemas import (
+    CommandRequest,
+    EvidenceCreate,
     IngestionResult,
     Item,
     Source,
@@ -15,7 +20,9 @@ from app.schemas import (
     SourceUpdate,
     Workspace,
     WorkspaceCreate,
+    ResearchQuestionCreate,
 )
+from app.services.commands import help_text, interpret
 from app.services.matching import match_topics, normalise_topics
 from app.services.rss import fetch_feed
 from app.services.web import discover_feeds, fetch_webpage
@@ -48,6 +55,9 @@ def _source(row) -> Source:
     value.setdefault("etag", None)
     value.setdefault("last_modified", None)
     value.setdefault("next_attempt_at", None)
+    value["coverage_countries"] = [item for item in (value.get("coverage_countries") or "").split(",") if item]
+    value["languages"] = [item for item in (value.get("languages") or "").split(",") if item]
+    value["primary_source"] = bool(value.get("primary_source"))
     return Source(**value)
 
 
@@ -60,8 +70,14 @@ def _item(row) -> Item:
         url=row["url"],
         summary=row["summary"],
         published_at=row["published_at"],
-        matched_topics=[topic for topic in row["matched_topics"].split("\\n") if topic],
+        matched_topics=[topic for topic in row["matched_topics"].split("\n") if topic],
         collected_at=row["collected_at"],
+        language=row["language"],
+        script=row["script"],
+        country=row["country"],
+        region=row["region"],
+        geographic_scope=row["geographic_scope"],
+        observation_type=row["observation_type"],
     )
 
 
@@ -91,8 +107,12 @@ def add_source(workspace_id: int, payload: SourceCreate) -> Source:
         raise HTTPException(404, "Workspace not found")
     try:
         source_id = execute(
-            "INSERT INTO sources(workspace_id, name, url, kind) VALUES (?, ?, ?, ?)",
-            (workspace_id, payload.name.strip(), str(payload.url), payload.kind),
+            """INSERT INTO sources(workspace_id, name, url, kind, publisher_country,
+               coverage_countries, languages, source_category, primary_source)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (workspace_id, payload.name.strip(), str(payload.url), payload.kind,
+             payload.publisher_country, ",".join(payload.coverage_countries),
+             ",".join(payload.languages), payload.source_category, int(payload.primary_source)),
         )
     except Exception as exc:
         if "UNIQUE constraint" in str(exc):
@@ -115,7 +135,14 @@ def update_source(workspace_id: int, source_id: int, payload: SourceUpdate) -> S
     assignments = []
     for key, value in changes.items():
         assignments.append(f"{key} = ?")
-        values.append(str(value) if key == "url" else value)
+        if key == "url":
+            values.append(str(value))
+        elif key in {"coverage_countries", "languages"}:
+            values.append(",".join(value))
+        elif key == "primary_source":
+            values.append(int(value))
+        else:
+            values.append(value)
     if "url" in changes or "kind" in changes:
         assignments.extend(["etag = NULL", "last_modified = NULL"])
     values.extend([source_id, workspace_id])
@@ -226,7 +253,25 @@ def ingest_workspace(workspace_id: int) -> IngestionResult:
                             item.published_at, item.content_hash, "\n".join(matched),
                         ),
                     )
-                    inserted += int(cursor.rowcount > 0)
+                    if cursor.rowcount > 0:
+                        inserted += 1
+                        item_id = db.execute(
+                            "SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?",
+                            (workspace_id, item.content_hash),
+                        ).fetchone()[0]
+                        source_languages = [value for value in (source["languages"] or "").split(",") if value]
+                        item_language = source_languages[0] if source_languages else None
+                        item_country = source["publisher_country"]
+                        coverage = [value for value in (source["coverage_countries"] or "").split(",") if value]
+                        item_scope = "international" if len(coverage) > 1 else ("country" if item_country else None)
+                        db.execute(
+                            "UPDATE items SET language = ?, country = ?, geographic_scope = ? WHERE id = ?",
+                            (item_language, item_country, item_scope, item_id),
+                        )
+                        db.execute(
+                            "INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            (item_id, item.title, item.summary, "\n".join(matched), item_language, item_country, None),
+                        )
 
             execute(
                 """
@@ -286,6 +331,8 @@ def list_items(
     q: str | None = None,
     source_id: int | None = None,
     topic: str | None = None,
+    language: str | None = None,
+    country: str | None = None,
 ) -> list[Item]:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
         raise HTTPException(404, "Workspace not found")
@@ -302,6 +349,12 @@ def list_items(
     if topic:
         conditions.append("matched_topics LIKE ?")
         params.append(f"%{topic.lower()}%")
+    if language:
+        conditions.append("language = ?")
+        params.append(language.lower())
+    if country:
+        conditions.append("country = ?")
+        params.append(country)
 
     query = (
         "SELECT * FROM items WHERE " + " AND ".join(conditions)
@@ -309,6 +362,123 @@ def list_items(
     )
     params.append(limit)
     return [_item(row) for row in rows(query, tuple(params))]
+
+
+@app.get("/api/workspaces/{workspace_id}/search", response_model=list[Item])
+def search_items(
+    workspace_id: int,
+    q: str = Query(min_length=1, max_length=500),
+    limit: int = Query(50, ge=1, le=200),
+    language: str | None = None,
+    country: str | None = None,
+) -> list[Item]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    terms = [term for term in re.findall(r"[^\s]+", q) if term]
+    fts_query = " AND ".join('"' + term.replace('"', '""') + '"' for term in terms)
+    filters = ["i.workspace_id = ?", "item_search MATCH ?"]
+    params: list = [workspace_id, fts_query]
+    if language:
+        filters.append("i.language = ?")
+        params.append(language.lower())
+    if country:
+        filters.append("i.country = ?")
+        params.append(country)
+    params.append(limit)
+    try:
+        result_rows = rows(
+            "SELECT i.* FROM items i JOIN item_search ON item_search.rowid = i.id WHERE "
+            + " AND ".join(filters) + " ORDER BY rank LIMIT ?", tuple(params)
+        )
+    except sqlite3.OperationalError:
+        result_rows = rows(
+            "SELECT * FROM items WHERE workspace_id = ? AND (title LIKE ? OR summary LIKE ?) ORDER BY collected_at DESC LIMIT ?",
+            (workspace_id, f"%{q}%", f"%{q}%", limit),
+        )
+    return [_item(row) for row in result_rows]
+
+
+@app.post("/api/workspaces/{workspace_id}/evidence", status_code=201)
+def create_evidence(workspace_id: int, payload: EvidenceCreate) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    if not rows("SELECT id FROM items WHERE id = ? AND workspace_id = ?", (payload.item_id, workspace_id)):
+        raise HTTPException(404, "Item not found in workspace")
+    execute(
+        "INSERT OR IGNORE INTO evidence_fragments(workspace_id, item_id, quote, locator) VALUES (?, ?, ?, ?)",
+        (workspace_id, payload.item_id, payload.quote, payload.locator),
+    )
+    return dict(rows(
+        "SELECT * FROM evidence_fragments WHERE workspace_id = ? AND item_id = ? AND quote = ? AND locator = ?",
+        (workspace_id, payload.item_id, payload.quote, payload.locator),
+    )[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/evidence")
+def list_evidence(workspace_id: int, item_id: int | None = None) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    query = "SELECT * FROM evidence_fragments WHERE workspace_id = ?"
+    params: list = [workspace_id]
+    if item_id is not None:
+        query += " AND item_id = ?"
+        params.append(item_id)
+    query += " ORDER BY id DESC"
+    return [dict(row) for row in rows(query, tuple(params))]
+
+
+@app.post("/api/workspaces/{workspace_id}/research/questions", status_code=201)
+def create_question(workspace_id: int, payload: ResearchQuestionCreate) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    question_id = execute(
+        "INSERT INTO research_questions(workspace_id, question) VALUES (?, ?)",
+        (workspace_id, payload.question.strip()),
+    )
+    return dict(rows("SELECT * FROM research_questions WHERE id = ?", (question_id,))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/research/packet")
+def research_packet(
+    workspace_id: int,
+    q: str = Query(min_length=1, max_length=500),
+    limit: int = Query(10, ge=1, le=25),
+) -> dict:
+    results = search_items(workspace_id, q=q, limit=limit)
+    return {
+        "question": q,
+        "observations": [item.model_dump() for item in results],
+        "evidence": list_evidence(workspace_id),
+        "model_input_policy": "Only the returned observations and evidence may be passed to an optional model.",
+    }
+
+
+@app.post("/api/workspaces/{workspace_id}/commands")
+def execute_command(workspace_id: int, payload: CommandRequest) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    command = interpret(payload.text)
+    if command.requires_confirmation and not payload.confirm:
+        return {"status": "confirmation_required", "command": command.intent, "explanation": command.explanation}
+    if command.intent == "help":
+        return {"status": "ok", "command": command.intent, "result": help_text()}
+    if command.intent == "list_sources":
+        return {"status": "ok", "command": command.intent, "result": [dict(row) for row in rows("SELECT id, name, url, kind FROM sources WHERE workspace_id = ? ORDER BY name", (workspace_id,))]}
+    if command.intent == "add_source":
+        source_url = command.slots["url"]
+        hostname = urlparse(source_url).netloc or source_url
+        source = add_source(workspace_id, SourceCreate(name=hostname, url=source_url))
+        return {"status": "ok", "command": command.intent, "result": source.model_dump()}
+    if command.intent == "recent":
+        return {"status": "ok", "command": command.intent, "result": [item.model_dump() for item in list_items(workspace_id, limit=20)]}
+    if command.intent == "search":
+        result = search_items(workspace_id, q=command.slots["query"], limit=20)
+        return {"status": "ok", "command": command.intent, "result": [item.model_dump() for item in result]}
+    if command.intent == "question":
+        return {"status": "ok", "command": command.intent, "result": create_question(workspace_id, ResearchQuestionCreate(question=command.slots["question"]))}
+    if command.intent == "ingest":
+        return {"status": "ok", "command": command.intent, "result": ingest_workspace(workspace_id).model_dump()}
+    return {"status": "unmatched", "command": command.intent, "explanation": command.explanation, "available": help_text()}
 
 
 @app.get("/api/workspaces/{workspace_id}/export")
