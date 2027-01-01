@@ -1,3 +1,5 @@
+import asyncio
+import os
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -31,6 +33,14 @@ from app.services.web import discover_feeds, fetch_webpage
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    if os.getenv("SYNOPTIC_AUTO_INGEST", "1").lower() not in {"0", "false", "no"}:
+        world = rows("SELECT id FROM workspaces WHERE name = ? ORDER BY id LIMIT 1", ("World Now",))
+        if world and not rows("SELECT id FROM items WHERE workspace_id = ? LIMIT 1", (world[0]["id"],)):
+            try:
+                await asyncio.wait_for(asyncio.to_thread(ingest_workspace, world[0]["id"]), timeout=30)
+            except Exception:
+                # Startup must remain available when the network or a public source is down.
+                pass
     yield
 
 
