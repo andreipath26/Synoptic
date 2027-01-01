@@ -29,6 +29,8 @@ from app.schemas import (
 )
 from app.services.commands import help_text, interpret
 from app.services.connectors import collect_source
+from app.services.discovery import catalog_metadata, discover_sources as discover_catalog_sources
+from app.services.reliability import RetryPolicy, run_with_retries
 from app.services.matching import match_topics, normalise_topics
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
@@ -250,6 +252,33 @@ def discover_sources(url: str = Query(min_length=8, max_length=2048)) -> dict:
     return {"url": url, "feeds": feeds}
 
 
+@app.get("/api/source-catalog")
+def source_catalog() -> dict:
+    """Return the inspectable, replaceable public-source catalog metadata."""
+    return catalog_metadata()
+
+
+@app.get("/api/discover/sources")
+def discover_source_candidates(
+    q: str = "",
+    country: list[str] = Query(default=[]),
+    language: list[str] = Query(default=[]),
+    region: list[str] = Query(default=[]),
+    kind: list[str] = Query(default=[]),
+    modality: list[str] = Query(default=[]),
+    limit: int = Query(20, ge=1, le=100),
+) -> dict:
+    return discover_catalog_sources(
+        q,
+        countries=country,
+        languages=language,
+        regions=region,
+        kinds=kind,
+        modalities=modality,
+        limit=limit,
+    ).to_dict()
+
+
 @app.get("/api/workspaces/{workspace_id}/sources/health")
 def source_health(workspace_id: int) -> list[dict]:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
@@ -291,11 +320,14 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
         execute("UPDATE sources SET last_checked_at = ? WHERE id = ?", (checked_at[source["id"]], source["id"]))
 
     def collect(source):
-        result = collect_source(
-            source,
-            feed_fetcher=fetch_feed,
-            gdelt_fetcher=fetch_gdelt_events,
-            webpage_fetcher=fetch_webpage,
+        result = run_with_retries(
+            lambda: collect_source(
+                source,
+                feed_fetcher=fetch_feed,
+                gdelt_fetcher=fetch_gdelt_events,
+                webpage_fetcher=fetch_webpage,
+            ),
+            RetryPolicy(max_attempts=max(1, int(os.getenv("SYNOPTIC_RETRY_ATTEMPTS", "2")))),
         )
         return result.items, result.etag, result.last_modified, result.raw_payload
 
