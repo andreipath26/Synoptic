@@ -23,6 +23,12 @@ class SourceCreate(BaseModel):
     kind: Literal["rss", "webpage"] = "rss"
 
 
+class SourceUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    url: HttpUrl | None = None
+    kind: Literal["rss", "webpage"] | None = None
+
+
 class Source(BaseModel):
     id: int
     workspace_id: int
@@ -34,6 +40,9 @@ class Source(BaseModel):
     last_success_at: str | None = None
     last_error: str | None = None
     consecutive_failures: int = 0
+    etag: str | None = None
+    last_modified: str | None = None
+    next_attempt_at: str | None = None
 
 
 class Item(BaseModel):
