@@ -35,6 +35,9 @@ def init_db() -> None:
                 last_success_at TEXT,
                 last_error TEXT,
                 consecutive_failures INTEGER NOT NULL DEFAULT 0,
+                etag TEXT,
+                last_modified TEXT,
+                next_attempt_at TEXT,
                 UNIQUE(workspace_id, url)
             );
 
@@ -68,6 +71,9 @@ def init_db() -> None:
         _ensure_column(db, "sources", "last_success_at", "TEXT")
         _ensure_column(db, "sources", "last_error", "TEXT")
         _ensure_column(db, "sources", "consecutive_failures", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(db, "sources", "etag", "TEXT")
+        _ensure_column(db, "sources", "last_modified", "TEXT")
+        _ensure_column(db, "sources", "next_attempt_at", "TEXT")
 
 
 def _ensure_column(db: sqlite3.Connection, table: str, column: str, definition: str) -> None:
