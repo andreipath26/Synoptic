@@ -3,6 +3,7 @@ import sqlite3
 from pathlib import Path
 
 DATABASE_PATH = Path(os.getenv("SYNOPTIC_DATABASE", "synoptic.db"))
+DEFAULT_GLOBAL_SOURCE = "https://api.gdeltproject.org/api/v2/doc/doc?query=(world%20OR%20international)&mode=artlist&maxrecords=100&timespan=1h&sort=datedesc&format=rssarchive"
 
 
 def connect() -> sqlite3.Connection:
@@ -127,6 +128,14 @@ def init_db() -> None:
             db.execute(
                 "INSERT INTO workspaces(name, description, topics) VALUES (?, ?, ?)",
                 ("World Now", "Your starting workspace. Add anything you want to follow.", ""),
+            )
+        world_workspace = db.execute("SELECT id FROM workspaces WHERE name = ? ORDER BY id LIMIT 1", ("World Now",)).fetchone()
+        if world_workspace and db.execute("SELECT 1 FROM sources WHERE workspace_id = ? LIMIT 1", (world_workspace[0],)).fetchone() is None:
+            db.execute(
+                """INSERT INTO sources(
+                    workspace_id, name, url, kind, languages, source_category, primary_source
+                ) VALUES (?, ?, ?, 'rss', ?, ?, 0)""",
+                (world_workspace[0], "GDELT Global Discovery", DEFAULT_GLOBAL_SOURCE, "multilingual", "global_aggregator"),
             )
 
 
