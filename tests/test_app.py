@@ -75,6 +75,22 @@ def test_workspace_and_source_lifecycle() -> None:
         assert updated.json()["topics"] == ["rust", "security"]
 
 
+def test_local_file_import_indexes_document_and_preserves_provenance() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Local evidence"}).json()
+        response = client.post(
+            f"/api/workspaces/{workspace['id']}/imports/file",
+            files={"file": ("briefing.md", b"# Briefing\n\nA verified observation.", "text/markdown")},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["inserted"] == 1
+        assert response.json()["metadata"]["sha256"]
+        items = client.get(f"/api/workspaces/{workspace['id']}/items").json()
+        assert items[0]["title"] == "Briefing"
+        assert items[0]["observation_type"] == "document"
+        assert items[0]["url"].startswith("file://")
+
+
 def test_default_workspace_and_feed_discovery() -> None:
     with TestClient(app) as client:
         workspaces = client.get("/api/workspaces").json()
@@ -520,6 +536,5 @@ def test_google_news_rss_source_is_keyless_and_localised() -> None:
         assert "hl=fr" in source["url"]
         assert "gl=FR" in source["url"]
         assert source["refresh_interval_minutes"] == 30
-
 
 
