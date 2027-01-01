@@ -117,6 +117,15 @@ def test_feed_fetch_uses_conditional_headers_and_handles_not_modified() -> None:
     assert headers["If-Modified-Since"] == "yesterday"
 
 
+def test_gdelt_feed_uses_http_fallback_after_https_gateway_failure() -> None:
+    failed = httpx.Response(503, request=httpx.Request("GET", "https://api.gdeltproject.org/feed"))
+    recovered = httpx.Response(200, content=b"<?xml version='1.0'?><rss><channel></channel></rss>", request=httpx.Request("GET", "http://api.gdeltproject.org/feed"))
+    with patch("app.services.rss.httpx.get", side_effect=[failed, recovered]) as request:
+        result = fetch_feed("https://api.gdeltproject.org/feed")
+    assert result.items == []
+    assert request.call_args_list[1].args[0] == "http://api.gdeltproject.org/feed"
+
+
 def test_search_evidence_research_packet_and_command_api() -> None:
     with TestClient(app) as client:
         workspace = client.post("/api/workspaces", json={"name": "Research"}).json()
