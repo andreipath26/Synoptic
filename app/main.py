@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 import re
 import sqlite3
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 
 from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.responses import JSONResponse, Response
@@ -15,6 +15,7 @@ from app.db import connect, execute, init_db, rows
 from app.schemas import (
     CommandRequest,
     EvidenceCreate,
+    GoogleNewsSourceCreate,
     IngestionResult,
     Item,
     Source,
@@ -156,6 +157,28 @@ def add_source(workspace_id: int, payload: SourceCreate) -> Source:
             raise HTTPException(409, "This source is already in the workspace") from exc
         raise
     return _source(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0])
+
+
+@app.post("/api/workspaces/{workspace_id}/sources/google-news", response_model=Source, status_code=201)
+def add_google_news_source(workspace_id: int, payload: GoogleNewsSourceCreate) -> Source:
+    country = payload.country.upper()
+    language = payload.language.lower()
+    url = (
+        "https://news.google.com/rss/search?"
+        f"q={quote_plus(payload.query.strip())}&hl={language}&gl={country}&ceid={country}:{language}"
+    )
+    return add_source(
+        workspace_id,
+        SourceCreate(
+            name=f"Google News — {payload.query.strip()}",
+            url=url,
+            kind="google_news",
+            languages=[language],
+            coverage_countries=[country],
+            source_category="news_aggregator",
+            refresh_interval_minutes=payload.refresh_interval_minutes,
+        ),
+    )
 
 
 @app.patch("/api/workspaces/{workspace_id}/sources/{source_id}", response_model=Source)
