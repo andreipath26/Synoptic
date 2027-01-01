@@ -704,3 +704,23 @@ The God’s Eye View alternative audit expands the completion requirements with:
 - source-licence, privacy, security, and resource governance.
 
 The full product-by-product findings and implementation sequence are in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+
+## 24. First-class forecasting
+
+Forecasting is a required Synoptic product subsystem, not merely an optional AI feature.
+
+Synoptic must forecast future incidents, conflicts, disruptions, hazards, and user-defined outcomes from historical and live evidence while clearly separating:
+
+- observed facts;
+- deterministic indicators;
+- hypotheses;
+- forecast probabilities;
+- model interpretations;
+- resolved outcomes.
+
+The inference-free forecasting path must support explainable historical and live indicators, including event frequency, recurrence, velocity, escalation, geographic spread, source independence, corroboration, seasonality, change points, persistence, missing-data penalties, and leading indicators.
+
+Every forecast must define a precise question, scope, outcome, horizon, baseline, evidence snapshot, assumptions, counterevidence, method, probability, uncertainty, resolution criteria, and later outcome. Forecasts must be versioned and calibrated with backtesting, Brier scores, reliability diagrams, and performance by domain, geography, horizon, and methodology.
+
+Model-assisted forecasting is optional and must be bounded, validated, provenance-linked, and visibly distinct from deterministic forecasting. Synoptic must never present forecasts as certainties or operational guarantees.
