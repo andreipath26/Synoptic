@@ -11658,53 +11658,58 @@ This document is a supporting specification, research, design, policy, or status
 
 END COMPLETE SOURCE COPY
 
-## Mandatory execution lock
+## Mandatory phase execution lock
 
-Synoptic work is strictly sequential and completion-locked.
+Synoptic work is strictly phase-sequential and completion-locked.
 
-1. Only one roadmap work item may be active at a time.
-2. No new feature, phase, research branch, refactor, UI task, connector, integration, or cleanup may start while the active item is incomplete.
-3. “Mostly done,” “working foundation,” “implemented enough,” “will finish later,” or a passing happy-path test is not completion.
-4. An item is complete only when every acceptance criterion, dependency, failure path, migration, test, build, documentation, security, licensing, and deployment requirement defined for its scope is satisfied.
-5. The active item must be updated with its exact status, remaining work, evidence, and blockers before any work stops.
-6. If the item cannot be finished, work stops. The unfinished item remains active and no unrelated work begins.
-7. Context switching is allowed only to finish or verify the active item, or to repair a regression that blocks it.
-8. A later phase cannot begin until the current item and its phase gate are closed in ROADMAP.md and supported by repository evidence.
-9. Every touched file must be left in a complete, tested, documented state. Temporary scaffolding, placeholder behavior, dead controls, TODO-only implementations, and knowingly partial migrations are not acceptable completion.
-10. If later changes invalidate a previously closed item, that item is immediately reopened and must be repaired before new work starts.
-11. Agents, contributors, and the primary operator follow the same lock. No person or agent may bypass it by starting a separate branch of work.
-12. Before starting any item, record its scope, dependencies, acceptance criteria, and evidence plan in ROADMAP.md.
-13. Before declaring completion, run the relevant complete test/build/qualification set and record the results in ROADMAP.md and PLATFORM_IMPLEMENTATION_LEDGER.md.
-14. The only permitted exception is a directly necessary blocker fix, security emergency, or repository-integrity repair. That exception must be recorded, must not expand scope, and the original active item remains the only planned work.
+1. Exactly one roadmap phase may be active at a time.
+2. Multiple work items may proceed in parallel inside the active phase when their scopes are compatible and their changes are coordinated.
+3. No feature, research branch, refactor, UI task, connector, integration, cleanup, or work item belonging to a later phase may start before the active phase is fully complete.
+4. Work may move between tasks inside the active phase, but it may not jump to another phase.
+5. “Mostly done,” “working foundation,” “implemented enough,” “will finish later,” or a passing happy-path test is not completion.
+6. Every work item inside the active phase must reach 100% completion, or be explicitly resolved as out of scope, rejected, or blocked with a documented decision, before the phase can close.
+7. The active phase must be updated with its exact status, completed items, remaining items, evidence, and blockers.
+8. If work in the active phase cannot be finished, the phase remains active. No later phase begins.
+9. Context switching is allowed among tasks within the active phase and for verification or repairs that directly support that phase.
+10. A later phase cannot begin until every in-scope item in the current phase and its phase gate are closed in ROADMAP.md and supported by repository evidence.
+11. Every touched file must be left in a complete, tested, documented state. Temporary scaffolding, placeholder behavior, dead controls, TODO-only implementations, and knowingly partial migrations are not acceptable completion.
+12. If later changes invalidate a previously closed item or phase, that item or phase is immediately reopened and the phase sequence stops until it is repaired.
+13. Agents, contributors, and the primary operator follow the same phase lock. No person or agent may bypass it by starting a later-phase branch of work.
+14. Before starting work in a phase, record the phase scope, work items, dependencies, acceptance criteria, and evidence plan in ROADMAP.md.
+15. Before closing a phase, run the complete phase test/build/qualification set and record results in ROADMAP.md and PLATFORM_IMPLEMENTATION_LEDGER.md.
+16. The only permitted exception is a directly necessary blocker fix, security emergency, or repository-integrity repair. The exception must be recorded, must not expand scope, and the current phase remains the only active phase.
 
 ### Definition of 100% complete
 
-A roadmap item is 100% complete only when:
+A work item is 100% complete only when:
 
 - the requested behavior exists end to end;
 - all in-scope success, failure, stale, empty, unavailable, retry, cancellation, and recovery paths work;
 - data migrations and backward compatibility are handled;
-- backend, frontend, API, CLI, voice, job, and integration surfaces in scope are wired to the same canonical implementation;
-- unit, integration, end-to-end, security, and regression tests required by the item pass;
+- backend, frontend, API, CLI, voice, job, and integration surfaces in scope use the same canonical implementation;
+- required unit, integration, end-to-end, security, and regression tests pass;
 - production build and deployment qualification pass;
 - documentation and status records match the code;
 - licensing, privacy, security, and source-provenance requirements pass;
 - no known in-scope TODO, stub, mock, dead path, placeholder, or deferred subtask remains;
 - the item can be closed without an immediate follow-up repair batch.
 
-If any condition is false, the item is Partial or Blocked, not Implemented, and the execution lock remains in place.
+A phase is 100% complete only when every in-scope work item satisfies this definition, all phase acceptance criteria pass, the phase gate is closed, and no known phase-level work remains.
 
-### Required handoff record
+If any condition is false, the item or phase is Partial or Blocked, not Implemented, and the phase lock remains in place.
 
-Before a completed item can release the lock, record:
+### Required phase handoff record
 
-- roadmap item ID;
+Before a completed phase releases the lock, record:
+
+- phase and gate IDs;
 - exact scope delivered;
+- every work item and its final status;
 - files and services changed;
 - migrations;
 - tests and commands run;
 - build/deployment results;
 - security/licensing checks;
-- known limitations, if any;
-- explicit statement that no in-scope work remains;
-- next item only after closure.
+- known limitations and explicit out-of-scope decisions;
+- evidence that no in-scope work remains;
+- the single next phase that may begin.
