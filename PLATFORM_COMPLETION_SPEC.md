@@ -487,11 +487,154 @@ The complete platform should have these layers:
 20. configurable dashboard;
 21. collaboration;
 22. report builder;
-23. browser and mobile capture;
-24. CLI, API, MCP, and integrations;
+23. deterministic research command layer;
+24. evidence packets and constrained-model adapter;
+25. browser and mobile capture;
+26. voice command and spoken research mode;
+27. CLI, API, MCP, and integrations;
 25. desktop and mobile packaging;
 26. public/private publishing;
 27. source catalog and plugin ecosystem.
+
+
+## 20. Deterministic research, evidence, and constrained-model architecture
+
+Synoptic must treat deterministic research as the primary product path. ALICE/AIML, RiveScript, ChatScript, ELIZA, and finite-state dialogue systems are reference patterns for the rule and conversation layer, not replacements for Synoptic's evidence platform.
+
+The research pipeline is:
+
+```text
+source
+  -> raw observation
+  -> normalized item
+  -> item version
+  -> evidence fragments
+  -> deterministic entities, locations, dates, and numbers
+  -> claims, clusters, relationships, and timelines
+  -> research questions and reports
+```
+
+The current `items` table is a searchable derived record. The completed model must also preserve:
+
+- raw observations;
+- item versions;
+- exact evidence fragments;
+- source and copy lineage;
+- claims;
+- entities and locations;
+- relationships;
+- timeline events;
+- research projects and questions;
+- hypotheses;
+- annotations;
+- contradictions;
+- reports and exports.
+
+Every evidence-backed result must retain its source URL or local reference, publication and collection timestamps, exact text/table/page/slide/timestamp/image-region location where available, transformations applied, and whether it is directly observed, deterministically extracted, model-generated, user-entered, or unresolved.
+
+### Deterministic conversation and command layer
+
+Extend the rule/matching service into a deterministic command layer supporting:
+
+- exact commands and aliases;
+- keyword and concept groups;
+- wildcards and regular expressions;
+- topics, entities, locations, and date ranges;
+- source, language, modality, and workspace filters;
+- finite-state multi-step research workflows;
+- session variables;
+- explicit fallbacks;
+- explainable rule matches.
+
+Examples include:
+
+- “Compare renewable energy in France and India.”
+- “Show what changed in this workspace this week.”
+- “Save this item as evidence for question three.”
+- “Find contradictory claims about this company.”
+
+The deterministic layer must execute basic commands without a model.
+
+### Constrained small-model layer
+
+AI remains optional. When enabled, a small local model may receive only a bounded evidence packet containing a user question, selected evidence, source metadata, calculated values, and known conflicts.
+
+Permitted model tasks:
+
+- structured field extraction;
+- evidence classification;
+- claim grouping;
+- contradiction explanation;
+- answering a question from supplied evidence;
+- short cited synthesis;
+- identifying unanswered questions.
+
+The model must return structured output containing supporting evidence IDs, contradictory evidence IDs, uncertainty, inference status, and unanswered questions. It must not browse unrestricted material, invent sources, replace original evidence, silently discard contradictions, or make Synoptic unusable when disabled.
+
+The deterministic path must provide search, filtering, comparison, aggregation, timelines, tables, evidence inspection, and exports without model inference.
+
+### Global and multilingual coverage
+
+Research must not be dominated by English-language or single-country sources. Source and observation records must track country, region, language, script, publisher type, source ownership, primary/secondary status, original/translated status, timezone, and geographic scope.
+
+Synoptic must expose coverage gaps and source-lineage duplication. Translations and syndicated copies must not count as independent corroboration. Users must be able to inspect original and translated evidence side by side.
+
+## 21. Voice command and spoken research mode
+
+Synoptic should provide a voice interface for issuing commands and asking research questions.
+
+Voice mode must have three levels:
+
+1. **Push-to-talk command mode** — default, privacy-preserving, and usable with no always-on listener.
+2. **Voice research mode** — transcribes a spoken research question, runs the same deterministic query pipeline as text, and reads or displays the cited result.
+3. **Optional hands-free mode** — user-enabled only, with an explicit microphone indicator, pause control, local processing preference, and immediate disable control.
+
+Speech input must be provider-neutral:
+
+- browser or operating-system speech recognition when available;
+- optional local `whisper.cpp` or equivalent worker;
+- optional user-configured remote speech-to-text provider;
+- typed-input fallback when speech is unavailable.
+
+The transcript must be preserved as an input record and linked to the resulting command, query, evidence packet, and report. Original audio must be retained only when the user explicitly enables recording.
+
+Voice commands must pass through the same deterministic rule engine as typed commands. They must support:
+
+- create or select a workspace;
+- add or discover a source;
+- start ingestion;
+- search and filter evidence;
+- compare entities, countries, dates, or sources;
+- save and annotate evidence;
+- create research questions;
+- build timelines;
+- identify contradictions;
+- generate or export a cited report;
+- read the current result aloud.
+
+Actions that delete data, publish material, transmit private content, change credentials, or trigger external side effects require explicit confirmation. Voice recognition errors must never silently perform destructive or sensitive actions.
+
+Speech output is optional and must be provider-neutral:
+
+- browser/system text-to-speech;
+- optional local Piper or equivalent voice;
+- optional user-configured remote provider;
+- visible text and citations always remain available.
+
+Voice mode must work without an LLM. Spoken commands are transcribed, normalized, matched, validated, and executed deterministically. A small model may be used only for bounded research synthesis after evidence selection.
+
+Required voice audit data includes:
+
+- transcript;
+- recognized language;
+- recognition provider;
+- confidence where available;
+- interpreted command;
+- confirmation state;
+- execution result;
+- cited evidence;
+- whether audio was stored or discarded.
+
 
 ## 19. Completion definition
 
