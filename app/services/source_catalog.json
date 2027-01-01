@@ -1,5 +1,5 @@
 {
-  "version": "2027-01-01-expanded",
+  "version": "2027-01-01",
   "description": "Global free-first public-source catalog. Publisher country is metadata, not a quality ranking; records are inspectable, replaceable, and filtered by user scope.",
   "sources": [
     {
@@ -2491,6 +2491,42 @@
         "geography"
       ],
       "default_enabled": false
+    },
+    {
+      "id": "bbc-world",
+      "name": "BBC World",
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "kind": "rss",
+      "modality": "text",
+      "publisher_country": "United Kingdom",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world",
+        "europe",
+        "africa",
+        "asia"
+      ],
+      "languages": [
+        "en"
+      ],
+      "source_category": "international-news",
+      "primary_source": false,
+      "public_access": true,
+      "requires_api_key": false,
+      "description": "International public-service broadcaster world news feed.",
+      "tags": [
+        "world",
+        "international",
+        "europe"
+      ],
+      "discovery_queries": [
+        "world news",
+        "international news",
+        "BBC"
+      ],
+      "default_enabled": true
     }
   ]
 }
