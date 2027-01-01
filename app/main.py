@@ -28,6 +28,7 @@ from app.schemas import (
     ResearchQuestionCreate,
 )
 from app.services.commands import help_text, interpret
+from app.services.connectors import collect_source
 from app.services.matching import match_topics, normalise_topics
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
@@ -290,16 +291,13 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
         execute("UPDATE sources SET last_checked_at = ? WHERE id = ?", (checked_at[source["id"]], source["id"]))
 
     def collect(source):
-        if source["kind"] == "gdelt":
-            return fetch_gdelt_events(), None, None
-        if source["kind"] == "webpage":
-            return [fetch_webpage(source["url"])], None, None
-        response = fetch_feed(
-            source["url"],
-            etag=source["etag"],
-            last_modified=source["last_modified"],
+        result = collect_source(
+            source,
+            feed_fetcher=fetch_feed,
+            gdelt_fetcher=fetch_gdelt_events,
+            webpage_fetcher=fetch_webpage,
         )
-        return response.items, response.etag, response.last_modified
+        return result.items, result.etag, result.last_modified, result.raw_payload
 
     results = {}
     worker_count = max(1, min(len(source_rows), int(os.getenv("SYNOPTIC_SOURCE_CONCURRENCY", "8"))))
@@ -329,8 +327,21 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
             )
             continue
 
-        _, source_items, etag, last_modified = result
+        _, source_items, etag, last_modified, raw_payload = result
         fetched += len(source_items)
+        raw_hash = __import__("hashlib").sha256(raw_payload.encode("utf-8")).hexdigest()
+        raw_observation_id = execute(
+            """INSERT OR IGNORE INTO raw_observations
+               (workspace_id, source_id, ingestion_run_id, payload, content_hash)
+               VALUES (?, ?, ?, ?, ?)""",
+            (workspace_id, source["id"], run_id, raw_payload, raw_hash),
+        )
+        if not raw_observation_id:
+            existing_raw = rows(
+                "SELECT id FROM raw_observations WHERE source_id = ? AND content_hash = ?",
+                (source["id"], raw_hash),
+            )
+            raw_observation_id = existing_raw[0]["id"] if existing_raw else None
         if etag is not None or last_modified is not None:
             execute(
                 "UPDATE sources SET etag = ?, last_modified = ? WHERE id = ?",
@@ -374,6 +385,12 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
                     db.execute(
                         "INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)",
                         (item_id, item.title, item.summary, "\n".join(matched), item_language, item_country, None),
+                    )
+                    db.execute(
+                        """INSERT INTO provenance_records
+                           (workspace_id, item_id, raw_observation_id, transformation)
+                           VALUES (?, ?, ?, ?)""",
+                        (workspace_id, item_id, raw_observation_id, "connector_normalisation_and_topic_matching"),
                     )
 
         execute(
@@ -482,6 +499,9 @@ def search_items(
     limit: int = Query(50, ge=1, le=200),
     language: str | None = None,
     country: str | None = None,
+    source_id: int | None = None,
+    after: str | None = None,
+    before: str | None = None,
 ) -> list[Item]:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
         raise HTTPException(404, "Workspace not found")
@@ -495,6 +515,15 @@ def search_items(
     if country:
         filters.append("i.country = ?")
         params.append(country)
+    if source_id is not None:
+        filters.append("i.source_id = ?")
+        params.append(source_id)
+    if after:
+        filters.append("COALESCE(i.published_at, i.collected_at) >= ?")
+        params.append(after)
+    if before:
+        filters.append("COALESCE(i.published_at, i.collected_at) <= ?")
+        params.append(before)
     params.append(limit)
     try:
         result_rows = rows(
@@ -507,6 +536,30 @@ def search_items(
             (workspace_id, f"%{q}%", f"%{q}%", limit),
         )
     return [_item(row) for row in result_rows]
+
+
+@app.get("/api/workspaces/{workspace_id}/coverage")
+def coverage_metrics(workspace_id: int) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    def grouped(column: str) -> list[dict]:
+        return [dict(row) for row in rows(
+            f"""SELECT COALESCE({column}, 'unknown') AS value, COUNT(*) AS items
+                FROM items WHERE workspace_id = ? GROUP BY {column} ORDER BY items DESC""",
+            (workspace_id,),
+        )]
+    return {
+        "sources": grouped("source_id"),
+        "countries": grouped("country"),
+        "languages": grouped("language"),
+        "regions": grouped("region"),
+        "source_categories": [dict(row) for row in rows(
+            """SELECT COALESCE(s.source_category, 'unknown') AS value, COUNT(i.id) AS items
+               FROM sources s LEFT JOIN items i ON i.source_id = s.id
+               WHERE s.workspace_id = ? GROUP BY s.source_category ORDER BY items DESC""",
+            (workspace_id,),
+        )],
+    }
 
 
 @app.post("/api/workspaces/{workspace_id}/evidence", status_code=201)
