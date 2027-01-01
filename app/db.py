@@ -128,6 +128,39 @@ def init_db() -> None:
                 transformation TEXT NOT NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
+
+            CREATE TABLE IF NOT EXISTS collection_locks (
+                workspace_id INTEGER PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+                token TEXT NOT NULL,
+                acquired_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS source_health_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                ingestion_run_id INTEGER REFERENCES ingestion_runs(id) ON DELETE SET NULL,
+                status TEXT NOT NULL,
+                checked_at TEXT NOT NULL,
+                latency_ms INTEGER,
+                items_fetched INTEGER NOT NULL DEFAULT 0,
+                error TEXT NOT NULL DEFAULT ''
+            );
+
+            CREATE TABLE IF NOT EXISTS scheduled_jobs (
+                id TEXT PRIMARY KEY,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,
+                kind TEXT NOT NULL DEFAULT 'source_collection',
+                interval_minutes INTEGER NOT NULL DEFAULT 60,
+                next_run_at TEXT,
+                last_run_at TEXT,
+                last_status TEXT,
+                misfire_policy TEXT NOT NULL DEFAULT 'run_once',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
             """
         )
         _ensure_column(db, "sources", "last_checked_at", "TEXT")
@@ -171,6 +204,12 @@ def init_db() -> None:
                     "UPDATE sources SET url = ?, kind = ?, languages = ?, source_category = ? WHERE workspace_id = ? AND name = ?",
                     (url, kind, language, category, world_workspace[0], name),
                 )
+        db.execute(
+            """INSERT OR IGNORE INTO scheduled_jobs
+               (id, workspace_id, source_id, interval_minutes, next_run_at)
+               SELECT 'source:' || id, workspace_id, id, refresh_interval_minutes, next_attempt_at
+               FROM sources"""
+        )
 
 
 def _ensure_column(db: sqlite3.Connection, table: str, column: str, definition: str) -> None:
