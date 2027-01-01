@@ -37,6 +37,8 @@ from app.services.reliability import RetryPolicy, run_with_retries
 from app.services.public_data import connector_specs
 from app.services.searxng import search as search_searxng
 from app.services.wikidata import search as search_wikidata
+from app.services.clustering import cluster_items
+from app.services.entities import extract_entities, relationships_for_item
 from app.services.matching import match_topics, normalise_topics
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
@@ -648,6 +650,99 @@ def list_items(
     )
     params.append(limit)
     return [_item(row) for row in rows(query, tuple(params))]
+
+
+@app.post("/api/workspaces/{workspace_id}/analysis/rebuild")
+def rebuild_deterministic_analysis(workspace_id: int) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    item_rows = rows("SELECT * FROM items WHERE workspace_id = ? ORDER BY id", (workspace_id,))
+    cluster_results = cluster_items([dict(row) for row in item_rows])
+    with connect() as db:
+        db.execute("DELETE FROM cluster_items WHERE cluster_id IN (SELECT id FROM clusters WHERE workspace_id = ?)", (workspace_id,))
+        db.execute("DELETE FROM clusters WHERE workspace_id = ?", (workspace_id,))
+        for cluster in cluster_results:
+            if isinstance(cluster, dict):
+                cluster_id = cluster["id"]
+                cluster_reason = cluster["reason"]
+                cluster_item_ids = list(cluster["item_ids"])
+                cluster_links = []
+                shared_tokens = list(cluster.get("shared_tokens", []))
+            else:
+                cluster_id = cluster.cluster_id
+                cluster_reason = cluster.reason
+                cluster_item_ids = list(cluster.item_ids)
+                cluster_links = list(cluster.links)
+                shared_tokens = sorted({token for link in cluster_links for token in link.shared_tokens})
+            db.execute(
+                "INSERT INTO clusters(id, workspace_id, reason, shared_tokens) VALUES (?, ?, ?, ?)",
+                (cluster_id, workspace_id, cluster_reason, ",".join(shared_tokens)),
+            )
+            db.executemany("INSERT INTO cluster_items(cluster_id, item_id) VALUES (?, ?)", [(cluster_id, item_id) for item_id in cluster_item_ids])
+        for item in item_rows:
+            item_id = item["id"]
+            text = f"{item['title']} {item['summary']}"
+            found = extract_entities(text)
+            for entity in found:
+                db.execute(
+                    "INSERT OR IGNORE INTO entities(workspace_id, name, entity_type, confidence) VALUES (?, ?, ?, ?)",
+                    (workspace_id, entity["name"], entity["entity_type"], entity["confidence"]),
+                )
+                entity_row = db.execute(
+                    "SELECT id FROM entities WHERE workspace_id = ? AND name = ? AND entity_type = ?",
+                    (workspace_id, entity["name"], entity["entity_type"]),
+                ).fetchone()
+                db.execute(
+                    "INSERT OR IGNORE INTO item_entities(item_id, entity_id, start_offset, end_offset) VALUES (?, ?, ?, ?)",
+                    (item_id, entity_row[0], entity["start"], entity["end"]),
+                )
+            for relation in relationships_for_item(item_id, text):
+                left = db.execute("SELECT id FROM entities WHERE workspace_id = ? AND name = ?", (workspace_id, relation["left"])).fetchone()
+                right = db.execute("SELECT id FROM entities WHERE workspace_id = ? AND name = ?", (workspace_id, relation["right"])).fetchone()
+                if left and right:
+                    db.execute(
+                        "INSERT OR IGNORE INTO relationships(workspace_id, left_entity_id, right_entity_id, relation, item_id, confidence) VALUES (?, ?, ?, ?, ?, ?)",
+                        (workspace_id, left[0], right[0], relation["relation"], item_id, relation["confidence"]),
+                    )
+            db.execute(
+                "INSERT OR REPLACE INTO timeline_events(workspace_id, item_id, event_time, title, source_id) VALUES (?, ?, ?, ?, ?)",
+                (workspace_id, item_id, item["published_at"] or item["collected_at"], item["title"], item["source_id"]),
+            )
+    return {"workspace_id": workspace_id, "items": len(item_rows), "clusters": len(cluster_results)}
+
+
+@app.get("/api/workspaces/{workspace_id}/clusters")
+def list_clusters(workspace_id: int) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    return [dict(row) for row in rows(
+        """SELECT c.*, GROUP_CONCAT(ci.item_id) AS item_ids
+           FROM clusters c LEFT JOIN cluster_items ci ON ci.cluster_id = c.id
+           WHERE c.workspace_id = ? GROUP BY c.id ORDER BY c.created_at DESC""",
+        (workspace_id,),
+    )]
+
+
+@app.get("/api/workspaces/{workspace_id}/entities")
+def list_entities(workspace_id: int) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    return [dict(row) for row in rows(
+        """SELECT e.*, COUNT(ie.item_id) AS observation_count
+           FROM entities e LEFT JOIN item_entities ie ON ie.entity_id = e.id
+           WHERE e.workspace_id = ? GROUP BY e.id ORDER BY observation_count DESC, e.name""",
+        (workspace_id,),
+    )]
+
+
+@app.get("/api/workspaces/{workspace_id}/timeline")
+def list_timeline(workspace_id: int, limit: int = Query(100, ge=1, le=500)) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    return [dict(row) for row in rows(
+        "SELECT * FROM timeline_events WHERE workspace_id = ? ORDER BY event_time DESC LIMIT ?",
+        (workspace_id, limit),
+    )]
 
 
 @app.get("/api/workspaces/{workspace_id}/search", response_model=list[Item])
