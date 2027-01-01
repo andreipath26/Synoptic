@@ -485,6 +485,7 @@ def init_db() -> None:
         _ensure_column(db, "sources", "public_access", "INTEGER NOT NULL DEFAULT 1")
         _ensure_column(db, "sources", "requires_api_key", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(db, "sources", "license_notes", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(db, "sources", "deleted_at", "TEXT")
         _ensure_column(db, "sources", "primary_source", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(db, "items", "language", "TEXT")
         _ensure_column(db, "items", "script", "TEXT")

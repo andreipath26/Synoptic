@@ -327,7 +327,9 @@ def delete_source(workspace_id: int, source_id: int) -> None:
         raise HTTPException(404, "Source not found")
     source = dict(source_rows[0])
     execute("INSERT INTO source_history(workspace_id, source_id, event_type, previous_url, details) VALUES (?, ?, 'deleted', ?, ?)", (workspace_id, source_id, source.get("url"), source.get("name", "")))
-    execute("DELETE FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id))
+    # Retain the source row so its history and provenance remain queryable.
+    # The normal source list hides archived rows.
+    execute("UPDATE sources SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?", (source_id, workspace_id))
 
 
 @app.get("/api/workspaces/{workspace_id}/sources", response_model=list[Source])
@@ -337,7 +339,7 @@ def list_sources(workspace_id: int) -> list[Source]:
     return [
         _source(row)
         for row in rows(
-            "SELECT * FROM sources WHERE workspace_id = ? ORDER BY id DESC", (workspace_id,)
+            "SELECT * FROM sources WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY id DESC", (workspace_id,)
         )
     ]
 
