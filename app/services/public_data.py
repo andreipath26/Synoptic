@@ -192,9 +192,31 @@ def fetch_json_records(url: str, *, records_path: str = "data", request_get: Cal
     response = _request(url, request_get=request_get)
     payload = response.json()
     records: Any = payload
-    for part in filter(None, records_path.split(".")):
-        records = records.get(part, []) if isinstance(records, dict) else []
+    requested_path = tuple(filter(None, records_path.split(".")))
+    # APIs disagree on whether records live under data, results, items,
+    # records, features, entries, or an Elasticsearch-style hits envelope.
+    if requested_path != ("data",) or not isinstance(payload, dict) or "data" in payload:
+        for part in requested_path:
+            records = records.get(part, []) if isinstance(records, dict) else []
+    elif isinstance(payload, dict):
+        for key in ("results", "items", "records", "features", "entries", "hits"):
+            if isinstance(payload.get(key), list):
+                records = payload[key]
+                break
+            if key == "hits" and isinstance(payload.get(key), dict) and isinstance(payload[key].get("hits"), list):
+                records = payload[key]["hits"]
+                break
     if not isinstance(records, list):
         records = []
-    items = [PublicObservation("json_api", str(record.get("title") or record.get("name") or f"Record {i + 1}"), str(record.get("url") or record.get("link") or f"{url}#record-{i + 1}"), str(record.get("summary") or record.get("description") or ""), record.get("published_at") or record.get("published"), properties=record) for i, record in enumerate(records) if isinstance(record, dict)]
+    items = []
+    for i, record in enumerate(records):
+        if not isinstance(record, dict):
+            continue
+        record = record.get("_source", record) if isinstance(record.get("_source"), dict) else record
+        title = record.get("title") or record.get("name") or record.get("label") or record.get("id") or f"Record {i + 1}"
+        item_url = record.get("url") or record.get("link") or record.get("landingPage") or record.get("homepage") or f"{url}#record-{i + 1}"
+        summary = record.get("summary") or record.get("description") or record.get("notes") or ""
+        published = record.get("published_at") or record.get("published") or record.get("date") or record.get("updated")
+        items.append(PublicObservation("json_api", str(title), str(item_url), str(summary), published, properties=record))
     return PublicDataResult("json_api", items, raw_payload=json.dumps(payload, ensure_ascii=False))
+
