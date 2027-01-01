@@ -866,3 +866,12 @@ It covers:
 - security, privacy, licensing, resource adaptation, testing, and phased delivery.
 
 God’s Eye View is used as an architectural reference. Synoptic remains deterministic and usable with model inference disabled.
+
+
+### AlternativeTo six-product integration
+
+The God’s Eye View integration roadmap now includes the complete audit of all six alternatives listed on AlternativeTo: World Monitor, World Wide View, World Monitor GDELT, War Monitor, World News Pulse, and Mappit.
+
+The expansion covers deterministic event intelligence, source-family deduplication, verification states, reconciliation, place-time research, historical replay, geospatial provenance, alert lifecycles, permissioned plugins, GDELT media signals, MCP/API parity, collaboration, and an optional isolated forecasting ledger.
+
+See [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
