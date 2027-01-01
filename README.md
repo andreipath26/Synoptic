@@ -803,6 +803,8 @@ The goal is a durable, inspectable, free-first information system—not a demo f
 
 ## Dashboard development
 
+For the current laptop test build, use [LAPTOP_TESTING.md](LAPTOP_TESTING.md). It documents the verified source-run path and makes clear that this is a development/test build rather than a signed desktop installer.
+
 The dashboard is a lightweight Preact/Vite application with three switchable workspace tabs:
 
 - Command Center;
