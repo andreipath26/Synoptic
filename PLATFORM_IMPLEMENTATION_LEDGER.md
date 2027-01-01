@@ -32,7 +32,7 @@ the application or API and has test or repeatable implementation evidence.
 | Source health and ingestion runs | Implemented | Health, retries, scheduler state, failure history, raw observations, and run summaries are exposed. |
 | Common source contract | Partial | Identity, modality, access, licensing, raw payload, items, provenance, and health exist; complete deletion/update semantics and plugin SDK do not. |
 | Evidence-linked items | Implemented | URLs, hashes, raw observations, provenance, evidence fields, exact location records, claims, annotations, and API routes are tested; automatic parser-to-evidence creation remains a follow-up. |
-| Search | Partial | SQLite FTS and deterministic source/language/country/date filtering exist; universal modality, Boolean, semantic, location, evidence, and confidence search do not. |
+| Search | Partial | SQLite FTS now supports source/language/country/date plus modality, observation type, evidence presence, evidence confidence, and entity filters; semantic, location, multilingual, and Boolean query workflows remain. |
 | Deterministic analysis | Implemented | Clustering, explainable incident suggestions, entity extraction, aliases, normalized relationships, timeline rows, graph API, rebuild/list APIs, and tests exist. |
 | Research packet | Partial | Research questions, search-backed packets, evidence, claims, annotations, support/contradiction links, verification status, and exact locations exist; reports and full project workflow remain. |
 | Dashboard modes | Partial | Command Center, Research Desk, Modular World View, source management, file import, and API-backed views exist; documented mode workflows are incomplete. |
@@ -91,8 +91,8 @@ the application or API and has test or repeatable implementation evidence.
 | Universal search | Partial | FTS indexes normalised items, including imported documents/media; modality-complete indexing does not. |
 | Advanced filters | Partial | Basic text/date/source/language/country filters exist; Boolean, phrase, entity, semantic, location, evidence, modality, and confidence filters do not. |
 | Multilingual handling | Planned | Language metadata can be carried; detection, translation, aliases, and translation provenance do not exist. |
-| Timelines/time series/change points | Partial | Basic timeline API exists; activity, spikes, comparisons, snapshots, and change points do not. |
-| Source/perspective comparison | Planned | Source metadata/coverage metrics exist; framing, omissions, comparison, and diversity controls do not. |
+| Timelines/time series/change points | Partial | Timeline and deterministic hour/day/week/month time-series summaries exist; spikes, comparisons, snapshots, and change points do not. |
+| Source/perspective comparison | Partial | Source comparison summarizes observations, countries, freshness, modality, and evidenced records; framing, omissions, and diversity controls do not. |
 | Geospatial primitives | Partial | Country/coverage/geographic-scope fields and directory discovery exist; geocoding, maps, geofences, affected areas, and route observations do not. |
 | Cited reports/exports/briefings | Planned | No complete report/export/publishing pipeline. |
 
