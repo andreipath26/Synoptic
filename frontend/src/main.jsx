@@ -19,7 +19,7 @@ function ActivityCard({ item }) {
     <div className="thumb"><span>{item.icon}</span></div>
     <div className="activity-body">
       <div className="source-line"><b>{item.source}</b><span>•</span><span>{item.time}</span></div>
-      <div className="activity-title-row"><h3>{item.title}</h3><Priority value={item.priority} /></div>
+      <div className="activity-title-row"><h3><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a></h3><Priority value={item.priority} /></div>
       <p>{item.text}</p>
       <div className="tag-row">{item.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>
       <div className="item-actions"><button onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}>↗ Open original</button><button onClick={() => navigator.clipboard?.writeText(item.url)}>Copy link</button><button className="bookmark" onClick={() => navigator.clipboard?.writeText(item.url)} title="Copy original URL">♡</button></div>
