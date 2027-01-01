@@ -36,3 +36,42 @@ def test_workspace_and_source_lifecycle() -> None:
         items = client.get(f"/api/workspaces/{workspace_id}/items")
         assert items.status_code == 200
         assert items.json() == []
+
+
+def test_source_update_and_opml_export() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Research"})
+        workspace_id = workspace.json()["id"]
+        source = client.post(
+            f"/api/workspaces/{workspace_id}/sources",
+            json={"name": "Initial", "url": "https://example.com/feed.xml"},
+        )
+        source_id = source.json()["id"]
+        updated = client.patch(
+            f"/api/workspaces/{workspace_id}/sources/{source_id}",
+            json={"name": "Updated feed"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["name"] == "Updated feed"
+
+        opml = client.get(f"/api/workspaces/{workspace_id}/sources.opml")
+        assert opml.status_code == 200
+        assert "https://example.com/feed.xml" in opml.text
+        assert "Updated feed" in opml.text
+
+
+def test_opml_import_is_idempotent() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Imported"})
+        workspace_id = workspace.json()["id"]
+        opml = '<opml version="2.0"><body><outline text="Example" xmlUrl="https://example.com/feed.xml" /></body></opml>'
+        first = client.post(
+            f"/api/workspaces/{workspace_id}/sources/import-opml",
+            files={"file": ("sources.opml", opml, "text/xml")},
+        )
+        second = client.post(
+            f"/api/workspaces/{workspace_id}/sources/import-opml",
+            files={"file": ("sources.opml", opml, "text/xml")},
+        )
+        assert first.json() == {"imported": 1, "skipped": 0}
+        assert second.json() == {"imported": 0, "skipped": 1}
