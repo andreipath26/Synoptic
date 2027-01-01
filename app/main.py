@@ -1,6 +1,6 @@
 import asyncio
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
 import re
@@ -41,7 +41,15 @@ async def lifespan(_app: FastAPI):
             except Exception:
                 # Startup must remain available when the network or a public source is down.
                 pass
-    yield
+    scheduler_task = None
+    if os.getenv("SYNOPTIC_SCHEDULER_ENABLED", "1").lower() not in {"0", "false", "no"}:
+        scheduler_task = asyncio.create_task(_scheduler_loop())
+    try:
+        yield
+    finally:
+        if scheduler_task:
+            scheduler_task.cancel()
+            await asyncio.gather(scheduler_task, return_exceptions=True)
 
 
 app = FastAPI(title="Synoptic", version="0.2.0", lifespan=lifespan)
@@ -136,11 +144,12 @@ def add_source(workspace_id: int, payload: SourceCreate) -> Source:
     try:
         source_id = execute(
             """INSERT INTO sources(workspace_id, name, url, kind, publisher_country,
-               coverage_countries, languages, source_category, primary_source)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               coverage_countries, languages, source_category, primary_source, refresh_interval_minutes)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (workspace_id, payload.name.strip(), str(payload.url), payload.kind,
              payload.publisher_country, ",".join(payload.coverage_countries),
-             ",".join(payload.languages), payload.source_category, int(payload.primary_source)),
+             ",".join(payload.languages), payload.source_category, int(payload.primary_source),
+             payload.refresh_interval_minutes),
         )
     except Exception as exc:
         if "UNIQUE constraint" in str(exc):
@@ -223,7 +232,7 @@ def source_health(workspace_id: int) -> list[dict]:
     return [dict(row) for row in rows(
         """
         SELECT id, name, url, kind, last_checked_at, last_success_at,
-               last_error, consecutive_failures
+               last_error, consecutive_failures, next_attempt_at, refresh_interval_minutes
         FROM sources WHERE workspace_id = ? ORDER BY name
         """,
         (workspace_id,),
@@ -231,13 +240,19 @@ def source_health(workspace_id: int) -> list[dict]:
 
 
 @app.post("/api/workspaces/{workspace_id}/ingest", response_model=IngestionResult)
-def ingest_workspace(workspace_id: int) -> IngestionResult:
+def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResult:
     workspace_rows = rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))
     if not workspace_rows:
         raise HTTPException(404, "Workspace not found")
 
     workspace = workspace_rows[0]
-    source_rows = rows("SELECT * FROM sources WHERE workspace_id = ?", (workspace_id,))
+    if due_only:
+        source_rows = rows(
+            "SELECT * FROM sources WHERE workspace_id = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?)",
+            (workspace_id, _now()),
+        )
+    else:
+        source_rows = rows("SELECT * FROM sources WHERE workspace_id = ?", (workspace_id,))
     run_id = execute("INSERT INTO ingestion_runs(workspace_id) VALUES (?)", (workspace_id,))
     inserted = 0
     fetched = 0
@@ -306,10 +321,11 @@ def ingest_workspace(workspace_id: int) -> IngestionResult:
             execute(
                 """
                 UPDATE sources
-                SET last_success_at = ?, last_error = NULL, consecutive_failures = 0
+                SET last_success_at = ?, last_error = NULL, consecutive_failures = 0,
+                    next_attempt_at = ?
                 WHERE id = ?
                 """,
-                (checked_at, source["id"]),
+                (checked_at, _next_attempt(source), source["id"]),
             )
         except Exception as exc:
             message = f"{source['name']}: {type(exc).__name__}: {exc}"
@@ -317,10 +333,11 @@ def ingest_workspace(workspace_id: int) -> IngestionResult:
             execute(
                 """
                 UPDATE sources
-                SET last_error = ?, consecutive_failures = consecutive_failures + 1
+                SET last_error = ?, consecutive_failures = consecutive_failures + 1,
+                    next_attempt_at = ?
                 WHERE id = ?
                 """,
-                (message[:500], source["id"]),
+                (message[:500], _next_attempt(source), source["id"]),
             )
 
     execute(
@@ -339,6 +356,24 @@ def ingest_workspace(workspace_id: int) -> IngestionResult:
         inserted=inserted,
         errors=errors,
     )
+
+
+def _next_attempt(source) -> str:
+    interval = int(source["refresh_interval_minutes"] or 60)
+    return (datetime.now(timezone.utc) + timedelta(minutes=interval)).isoformat()
+
+
+async def _scheduler_loop() -> None:
+    interval = max(15, int(os.getenv("SYNOPTIC_SCHEDULER_SECONDS", "60")))
+    while True:
+        await asyncio.sleep(interval)
+        for workspace in rows("SELECT id FROM workspaces"):
+            try:
+                await asyncio.to_thread(ingest_workspace, workspace["id"], True)
+            except Exception:
+                # Individual source failures are recorded by ingestion; the
+                # scheduler must keep servicing other workspaces.
+                continue
 
 
 @app.get("/api/workspaces/{workspace_id}/ingestion-runs")
