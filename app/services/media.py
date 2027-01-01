@@ -25,6 +25,8 @@ from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
 
+from app.services.rss import FeedItem, _hash_item
+
 
 USER_AGENT = "Synoptic/0.1 (+https://github.com/andreipath26/Synoptic)"
 _MEDIA_EXTENSIONS = {
@@ -249,6 +251,62 @@ def media_observation(media: MediaMetadata, *, timestamp_start: float | None = N
 
 def timestamp_observations(media: MediaMetadata, timestamps: Iterable[tuple[float, float | None]]) -> list[MediaObservation]:
     return [media_observation(media, timestamp_start=start, timestamp_end=end) for start, end in timestamps]
+
+
+def _caption_seconds(value: str) -> float | None:
+    match = re.search(r"(\d{1,2}):([0-5]\d):([0-5]\d)(?:[,.](\d{1,3}))?", value)
+    if not match:
+        return None
+    hours, minutes, seconds, millis = match.groups()
+    return int(hours) * 3600 + int(minutes) * 60 + int(seconds) + (int((millis or "0").ljust(3, "0")) / 1000)
+
+
+def parse_captions(payload: str, source_url: str, *, media: MediaMetadata | None = None) -> list[FeedItem]:
+    """Normalize WebVTT/SRT/plain transcript text into timestamped items."""
+    lines = payload.replace("\r", "").split("\n")
+    items: list[FeedItem] = []
+    start: float | None = None
+    end: float | None = None
+    text_lines: list[str] = []
+    def flush() -> None:
+        nonlocal start, end, text_lines
+        text = _clean(" ".join(text_lines))
+        if text:
+            suffix = f"#t={start:g}" if start is not None else f"#cue={len(items) + 1}"
+            url = f"{media.url if media else source_url}{suffix}"
+            summary = text + (f" [{start:g}s" + (f"–{end:g}s]" if end is not None else "+]") if start is not None else "")
+            items.append(FeedItem(f"Transcript segment {len(items) + 1}", url, summary, None, _hash_item(url, text, summary)))
+        start, end, text_lines = None, None, []
+    for line in lines:
+        timing = re.search(r"(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})", line)
+        if timing:
+            flush()
+            start, end = _caption_seconds(timing.group(1)), _caption_seconds(timing.group(2))
+            continue
+        if not line.strip() or line.strip().upper() in {"WEBVTT", "NOTE"} or line.strip().isdigit():
+            if text_lines and not line.strip():
+                flush()
+            continue
+        text_lines.append(re.sub(r"<[^>]+>", "", line))
+    flush()
+    if not items and _clean(payload):
+        text = _clean(payload)
+        items.append(FeedItem(media.title if media else "Transcript", source_url, text, None, _hash_item(source_url, text, text)))
+    return items
+
+
+def fetch_media(url: str, *, timeout: float = 20.0) -> tuple[list[FeedItem], str]:
+    """Inspect a media page and ingest openly linked captions/transcripts."""
+    media = inspect_media(url, timeout=timeout)
+    items = [FeedItem(media.title, media.url, f"{media.media_type.title()} source: {media.title}", None, _hash_item(media.url, media.title, media.title))]
+    transcript_url = media.transcript_url or media.captions_url
+    raw = ""
+    if transcript_url:
+        response = httpx.get(transcript_url, timeout=timeout, follow_redirects=True, headers={"User-Agent": USER_AGENT})
+        response.raise_for_status()
+        raw = response.text
+        items.extend(parse_captions(raw, transcript_url, media=media))
+    return items, json.dumps({"media": media.to_dict(), "transcript_url": transcript_url, "transcript_items": len(items) - 1}, ensure_ascii=False)
 
 
 extract_media_metadata = inspect_media
