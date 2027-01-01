@@ -26,7 +26,7 @@ class Workspace(BaseModel):
 class SourceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     url: HttpUrl
-    kind: Literal["rss", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "json_api", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json"] = "rss"
+    kind: Literal["rss", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "json_api", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "file"] = "rss"
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
@@ -45,7 +45,7 @@ class SourceCreate(BaseModel):
 class SourceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     url: HttpUrl | None = None
-    kind: Literal["rss", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "json_api", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json"] | None = None
+    kind: Literal["rss", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "json_api", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "file"] | None = None
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] | None = None
     languages: list[str] | None = None
@@ -129,6 +129,23 @@ class EvidenceCreate(BaseModel):
     confidence: float = Field(default=1.0, ge=0, le=1)
 
 
+class ClaimCreate(BaseModel):
+    statement: str = Field(min_length=3, max_length=20_000)
+    status: str = Field(default="open", max_length=40)
+    origin: str = Field(default="user", max_length=40)
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    notes: str = Field(default="", max_length=20_000)
+    evidence_ids: list[int] = Field(default_factory=list)
+    evidence_stances: dict[int, str] = Field(default_factory=dict)
+
+
+class AnnotationCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=20_000)
+    annotation_type: str = Field(default="note", max_length=60)
+    target_type: str = Field(default="item", max_length=30)
+    target_id: int
+
+
 class ResearchQuestionCreate(BaseModel):
     question: str = Field(min_length=3, max_length=2_000)
 
@@ -144,4 +161,3 @@ class IngestionResult(BaseModel):
     fetched: int
     inserted: int
     errors: list[str] = Field(default_factory=list)
-
