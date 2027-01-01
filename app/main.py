@@ -29,6 +29,8 @@ from app.schemas import (
     WorkspaceCreate,
     WorkspaceUpdate,
     ResearchQuestionCreate,
+    ClaimCreate,
+    AnnotationCreate,
 )
 from app.services.commands import help_text, interpret
 from app.services.connectors import collect_source
@@ -38,9 +40,10 @@ from app.services.reliability import RetryPolicy, run_with_retries
 from app.services.public_data import connector_specs
 from app.services.searxng import search as search_searxng
 from app.services.wikidata import search as search_wikidata
-from app.services.clustering import cluster_items
+from app.services.clustering import cluster_items, suggest_incidents
 from app.services.entities import extract_entities, relationships_for_item
 from app.services.matching import match_topics, normalise_topics
+from app.services.claims import create_claim as service_create_claim, get_claim as service_get_claim, link_claim_evidence, claim_evidence as service_claim_evidence, list_claims as service_list_claims, add_annotation as service_add_annotation, list_annotations as service_list_annotations, create_evidence_location as service_create_evidence_location, get_evidence_location as service_get_evidence_location
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
 from app.services.local_files import MAX_FILE_BYTES, ingest_local_file
@@ -147,6 +150,37 @@ def _item(row) -> Item:
         geographic_scope=row["geographic_scope"],
         observation_type=row["observation_type"],
     )
+
+
+def _persist_parser_location(db, workspace_id: int, item_id: int, item) -> None:
+    """Turn parser locator metadata into inspectable first-class evidence."""
+    metadata = getattr(item, "locator_metadata", None)
+    if not isinstance(metadata, dict):
+        return
+    locator = str(metadata.get("locator") or "").strip()
+    if not locator:
+        return
+    cursor = db.execute(
+        """INSERT OR IGNORE INTO evidence_fragments
+           (workspace_id, item_id, quote, locator, evidence_type, locator_type, source_url, page, transformation, confidence)
+           VALUES (?, ?, ?, ?, 'extraction', ?, ?, ?, 'parser_normalisation', 1.0)""",
+        (workspace_id, item_id, item.summary[:20_000], locator,
+         str(metadata.get("locator_type") or "document"), item.url, metadata.get("page")),
+    )
+    evidence_row = db.execute(
+        "SELECT id FROM evidence_fragments WHERE workspace_id = ? AND item_id = ? AND quote = ? AND locator = ?",
+        (workspace_id, item_id, item.summary[:20_000], locator),
+    ).fetchone()
+    if evidence_row is None:
+        return
+    location = {key: metadata[key] for key in (
+        "line_start", "line_end", "char_start", "char_end", "page", "paragraph", "row_start", "row_end", "json_path", "frame_start", "frame_end", "timestamp_start", "timestamp_end"
+    ) if key in metadata}
+    if location:
+        try:
+            service_create_evidence_location(db, evidence_row[0], str(metadata.get("locator_type") or "document"), **location)
+        except ValueError:
+            pass
 
 
 @app.get("/health")
@@ -534,6 +568,7 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
                            VALUES (?, ?, ?, ?)""",
                         (workspace_id, item_id, raw_observation_id, "connector_normalisation_and_topic_matching"),
                     )
+                    _persist_parser_location(db, workspace_id, item_id, item)
 
         execute(
             """
@@ -746,6 +781,14 @@ def list_clusters(workspace_id: int) -> list[dict]:
     )]
 
 
+@app.get("/api/workspaces/{workspace_id}/incidents/suggestions")
+def incident_suggestions(workspace_id: int) -> list[dict]:
+    item_rows = rows("SELECT * FROM items WHERE workspace_id = ? ORDER BY id", (workspace_id,))
+    if not item_rows:
+        return []
+    return [suggestion.to_dict() for suggestion in suggest_incidents([dict(row) for row in item_rows])]
+
+
 @app.get("/api/workspaces/{workspace_id}/entities")
 def list_entities(workspace_id: int) -> list[dict]:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
@@ -871,6 +914,79 @@ def list_evidence(workspace_id: int, item_id: int | None = None) -> list[dict]:
         params.append(item_id)
     query += " ORDER BY id DESC"
     return [dict(row) for row in rows(query, tuple(params))]
+
+
+@app.post("/api/workspaces/{workspace_id}/evidence/{evidence_id}/location", status_code=201)
+def create_evidence_location(workspace_id: int, evidence_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM evidence_fragments WHERE id = ? AND workspace_id = ?", (evidence_id, workspace_id)):
+        raise HTTPException(404, "Evidence fragment not found in workspace")
+    locator_type = str(payload.pop("locator_type", "document_range"))
+    try:
+        with connect() as db:
+            return service_create_evidence_location(db, evidence_id, locator_type, **payload).to_dict()
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/workspaces/{workspace_id}/evidence/{evidence_id}/location")
+def get_evidence_location(workspace_id: int, evidence_id: int) -> dict:
+    if not rows("SELECT id FROM evidence_fragments WHERE id = ? AND workspace_id = ?", (evidence_id, workspace_id)):
+        raise HTTPException(404, "Evidence fragment not found in workspace")
+    with connect() as db:
+        location = service_get_evidence_location(db, evidence_id)
+        if location is None:
+            raise HTTPException(404, "Evidence location not found")
+        return location.to_dict()
+
+
+@app.post("/api/workspaces/{workspace_id}/claims", status_code=201)
+def create_claim(workspace_id: int, payload: ClaimCreate) -> dict:
+    try:
+        with connect() as db:
+            claim = service_create_claim(db, workspace_id, payload.statement, status=payload.status, origin=payload.origin, confidence=payload.confidence, notes=payload.notes)
+            for evidence_id in payload.evidence_ids:
+                stance = payload.evidence_stances.get(str(evidence_id), payload.evidence_stances.get(evidence_id, "support"))
+                link_claim_evidence(db, claim.id, evidence_id, stance)
+            claim = service_get_claim(db, claim.id)
+            return {**claim.to_dict(), "evidence": service_claim_evidence(db, claim.id)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/workspaces/{workspace_id}/claims")
+def list_claims(workspace_id: int, status: str | None = None) -> list[dict]:
+    with connect() as db:
+        result = service_list_claims(db, workspace_id)
+        return [{**claim.to_dict(), "evidence": service_claim_evidence(db, claim.id)} for claim in result if status is None or claim.status == status]
+
+
+@app.post("/api/workspaces/{workspace_id}/annotations", status_code=201)
+def create_annotation(workspace_id: int, payload: AnnotationCreate) -> dict:
+    try:
+        with connect() as db:
+            return service_add_annotation(db, workspace_id, payload.target_type, payload.target_id, payload.body, annotation_type=payload.annotation_type)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/workspaces/{workspace_id}/annotations")
+def list_annotations(workspace_id: int, item_id: int | None = None) -> list[dict]:
+    with connect() as db:
+        return service_list_annotations(db, workspace_id, target_type="item", target_id=item_id) if item_id is not None else service_list_annotations(db, workspace_id)
+
+
+@app.get("/api/workspaces/{workspace_id}/graph")
+def workspace_graph(workspace_id: int) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    entities = [dict(row) for row in rows("SELECT * FROM entities WHERE workspace_id = ? ORDER BY name", (workspace_id,))]
+    relationships = [dict(row) for row in rows(
+        """SELECT r.*, l.name AS left_name, rgt.name AS right_name
+           FROM relationships r JOIN entities l ON l.id = r.left_entity_id
+           JOIN entities rgt ON rgt.id = r.right_entity_id
+           WHERE r.workspace_id = ? ORDER BY r.id""", (workspace_id,)
+    )]
+    return {"entities": entities, "relationships": relationships}
 
 
 @app.post("/api/workspaces/{workspace_id}/research/questions", status_code=201)
@@ -1055,6 +1171,7 @@ async def import_file(workspace_id: int, file: UploadFile = File(...)) -> dict:
                 item_id = db.execute("SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?", (workspace_id, item.content_hash)).fetchone()[0]
                 db.execute("INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)", (item_id, item.title, item.summary, "\n".join(matched), None, None, None))
                 db.execute("INSERT INTO provenance_records(workspace_id, item_id, raw_observation_id, transformation) VALUES (?, ?, ?, ?)", (workspace_id, item_id, raw_id, "local_file_normalisation"))
+                _persist_parser_location(db, workspace_id, item_id, item)
     return {"filename": filename, "source_id": source_id, "items": len(source_items), "inserted": inserted, "metadata": metadata}
 
 
