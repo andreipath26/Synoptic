@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.media import inspect_media, media_observation, timestamp_observations
+from app.services.media import inspect_media, media_observation, parse_captions, timestamp_observations
 
 
 class Response:
@@ -80,4 +80,14 @@ def test_timestamp_end_cannot_precede_start():
     media = MediaMetadata("https://example.test/a.mp3", "Audio", "audio/mpeg", "audio")
     with pytest.raises(ValueError):
         media_observation(media, timestamp_start=10, timestamp_end=9)
+
+
+def test_webvtt_transcript_is_ingested_as_timestamped_observations():
+    from app.services.media import MediaMetadata
+    media = MediaMetadata("https://example.test/briefing.mp4", "Briefing", "video/mp4", "video")
+    items = parse_captions("WEBVTT\n\n00:00:01.000 --> 00:00:03.500\nRoad is blocked.\n\n00:00:04.000 --> 00:00:06.000\nAid convoy delayed.", "https://example.test/briefing.vtt", media=media)
+    assert len(items) == 2
+    assert "Road is blocked." in items[0].summary
+    assert "[1s–3.5s]" in items[0].summary
+    assert items[0].url.endswith("#t=1")
 
