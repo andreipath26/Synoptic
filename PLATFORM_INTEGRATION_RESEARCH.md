@@ -1427,3 +1427,22 @@ The complete audit of the six alternatives listed on the God’s Eye View Altern
 - Mappit: durable place-time records, storylines, historical replay, map layers, user artifacts, and read-only MCP.
 
 These findings are translated into deterministic Synoptic requirements: event/evidence records, source independence, verification transitions, historical replay, geospatial provenance, alert lifecycles, permissioned extensions, canonical API surfaces, and an optional isolated forecasting ledger. The detailed roadmap is [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+
+## First-class forecasting requirement
+
+The platform roadmap now treats forecasting as a core vertical after the evidence, event, source-independence, verification, and deterministic-indicator foundations.
+
+Required forecasting capabilities include:
+
+- incident, conflict, disruption, hazard, humanitarian, cyber, transport, and user-defined outcome forecasts;
+- deterministic and optional model-assisted methods;
+- forecast horizons and geographic scopes;
+- evidence snapshots and counterevidence;
+- probability history and update reasons;
+- resolution criteria and outcomes;
+- historical backtesting;
+- Brier scoring and calibration;
+- forecast reports, dashboards, API, MCP, alerts, and voice queries.
+
+The detailed design is in the forecasting section of [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
