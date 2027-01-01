@@ -74,6 +74,11 @@ def init_db() -> None:
         _ensure_column(db, "sources", "etag", "TEXT")
         _ensure_column(db, "sources", "last_modified", "TEXT")
         _ensure_column(db, "sources", "next_attempt_at", "TEXT")
+        if db.execute("SELECT 1 FROM workspaces LIMIT 1").fetchone() is None:
+            db.execute(
+                "INSERT INTO workspaces(name, description, topics) VALUES (?, ?, ?)",
+                ("World Now", "Your starting workspace. Add anything you want to follow.", ""),
+            )
 
 
 def _ensure_column(db: sqlite3.Connection, table: str, column: str, definition: str) -> None:
