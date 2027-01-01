@@ -133,6 +133,25 @@ def test_scheduler_jobs_health_history_and_manual_retry_are_persistent() -> None
         assert history.json()[0]["status"] == "success"
 
 
+def test_deterministic_analysis_builds_clusters_entities_relationships_and_timeline() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Analysis"}).json()
+        workspace_id = workspace["id"]
+        source = client.post(f"/api/workspaces/{workspace_id}/sources", json={"name": "Analysis feed", "url": "https://example.org/analysis.xml"}).json()
+        from app.db import execute
+        for index, title in enumerate(["United Nations flood response", "Flood response from United Nations"], start=1):
+            execute(
+                "INSERT INTO items(workspace_id, source_id, title, url, summary, content_hash, published_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (workspace_id, source["id"], title, f"https://example.org/{index}", "United Nations response update", f"analysis-{index}", f"2027-01-01T1{index}:00:00+00:00"),
+            )
+        rebuilt = client.post(f"/api/workspaces/{workspace_id}/analysis/rebuild")
+        assert rebuilt.status_code == 200
+        assert rebuilt.json()["clusters"] == 1
+        assert client.get(f"/api/workspaces/{workspace_id}/clusters").json()
+        assert client.get(f"/api/workspaces/{workspace_id}/entities").json()
+        assert client.get(f"/api/workspaces/{workspace_id}/timeline").json()
+
+
 def test_source_update_and_opml_export() -> None:
     with TestClient(app) as client:
         workspace = client.post("/api/workspaces", json={"name": "Research"})
