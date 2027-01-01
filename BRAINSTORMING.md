@@ -827,6 +827,29 @@ Synoptic is successful when a new user can:
 
 This document is the authoritative brainstorming baseline for Synoptic. New ideas should be added without weakening the free-first, user-defined, evidence-preserving, self-hostable product direction.
 
+## 24. Live spatial planning and routing
+
+Synoptic will include live spatial planning and route-awareness as a general-purpose capability for field work, journalism, humanitarian movement, emergency response, travel awareness, and research.
+
+The system must translate unstructured media and data into structured spatial objects before using them for planning:
+
+1. extract place names, explicit coordinates, route segments, facilities, hazards, and service references from text, documents, images, transcripts, and field reports;
+2. retain the original text/media, locator, timestamp, source, and transformation;
+3. geocode named locations through an explicit free Nominatim-compatible operation or a self-hosted geocoder;
+4. mark geocoder results as candidates until independently verified;
+5. preserve uncertainty and geographic precision;
+6. pass verified or explicitly accepted coordinates into an open routing graph;
+7. overlay source-backed road closures, hazards, water, medical facilities, shelters, aid points, communications, fuel, and other operational layers;
+8. calculate and compare information-based route options;
+9. show why a route was included, excluded, or flagged;
+10. refresh route awareness as new observations arrive.
+
+The default routing adapter will support free OSRM-compatible services and self-hosted OSRM, GraphHopper, or Valhalla-compatible deployments. Synoptic must never present a straight-line distance or an unverified geocoder candidate as a navigable or safe route.
+
+The feature includes persisted movement plans, route geometry, distance and duration, alternate routes, live awareness overlays, route-change updates, cited briefs, and eventually offline route packs, check-ins, low-bandwidth synchronization, and private team coordination.
+
+This remains a situational-awareness and decision-support capability. It does not provide target selection, combat-route optimization, weapons guidance, engagement advice, or battlefield command and control.
+
 ## 23. Comparable products and capabilities to study
 
 Synoptic should study adjacent products for proven ingestion, monitoring, research, archival, and dashboard patterns. These products are references and integration ideas—not a change to Synoptic's general-purpose scope. Synoptic remains a user-defined information aggregation, monitoring, research, and evidence workspace rather than a conflict-only dashboard.

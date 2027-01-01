@@ -94,6 +94,18 @@ Capabilities should include:
 - affected-area views;
 - travel or movement observations where source data supports them.
 
+Live spatial planning and routing must add:
+
+- structured extraction of coordinates, named places, facilities, hazards, and route segments from unstructured source material;
+- explicit Nominatim-compatible geocoding with candidate status and provenance;
+- independent verification before a geocoder candidate is treated as confirmed;
+- OSRM-compatible route calculation with self-hosted Valhalla/GraphHopper/OSRM options;
+- route geometry, distance, duration, steps, legs, and alternatives;
+- overlays for closures, roadblocks, hazards, public incidents, services, health, weather, communications, and humanitarian access;
+- route-segment comparison and explanation of inclusion/exclusion;
+- live route-change updates and cited situational-awareness briefs;
+- offline route packs, low-bandwidth synchronization, check-ins, and private team coordination in the field roadmap.
+
 Location claims must include their source and confidence. The system must not invent precise coordinates from vague text.
 
 ## 4. Time-series analysis

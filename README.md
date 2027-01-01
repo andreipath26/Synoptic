@@ -795,6 +795,8 @@ The goal is a durable, inspectable, free-first information system—not a demo f
 
 - [PLATFORM_COMPLETION_SPEC.md](PLATFORM_COMPLETION_SPEC.md) — universal search, multilingual support, geospatial and time-series analysis, APIs, mobile capture, governance, observability, recovery, accessibility, abuse prevention, packaging, and completion order.
 
+- [LIVE_SPATIAL_PLANNING_AND_ROUTING.md](LIVE_SPATIAL_PLANNING_AND_ROUTING.md) — structured spatial translation, free routing backends, route-aware overlays, live updates, field operations, and safety boundaries.
+
 - [OSINT_CAPABILITIES.md](OSINT_CAPABILITIES.md) — public-source collection, entity research, infrastructure OSINT, geospatial and media analysis, verification, timelines, and OSINT case management.
 
 - [NON_CENSORSHIP_AND_USER_CONTROL.md](NON_CENSORSHIP_AND_USER_CONTROL.md) — unrestricted user-defined research scope, transparent ranking, source availability, and user-controlled filtering.

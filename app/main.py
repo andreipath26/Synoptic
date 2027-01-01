@@ -49,7 +49,9 @@ from app.services.entities import extract_entities, relationships_for_item, norm
 from app.services.matching import match_topics, normalise_topics
 from app.services.claims import create_claim as service_create_claim, get_claim as service_get_claim, link_claim_evidence, claim_evidence as service_claim_evidence, list_claims as service_list_claims, add_annotation as service_add_annotation, list_annotations as service_list_annotations, create_evidence_location as service_create_evidence_location, get_evidence_location as service_get_evidence_location
 from app.services.workflows import create_workflow, list_workflows, get_workflow, link_workflow, add_task, set_workflow_status, evaluate_follow
-from app.services.geospatial import extract_locations, haversine_km, normalize_location
+from app.services.geospatial import extract_locations, haversine_km, normalize_location, validate_coordinates
+from app.services.routing import RoutingError, fetch_route, normalize_waypoints
+from app.services.geocoding import GeocodingError, geocode
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
 from app.services.local_files import MAX_FILE_BYTES, ingest_local_file
@@ -189,6 +191,33 @@ def _persist_parser_location(db, workspace_id: int, item_id: int, item) -> None:
             service_create_evidence_location(db, evidence_row[0], str(metadata.get("locator_type") or "document"), **location)
         except ValueError:
             pass
+
+
+def _persist_extracted_locations(db, workspace_id: int, item_id: int, title: str, summary: str, source_url: str) -> None:
+    """Persist explicit coordinate and named-place entities without guessing geometry."""
+    for mention in extract_locations(f"{title}\n{summary}", source=source_url):
+        db.execute(
+            "INSERT OR IGNORE INTO locations(workspace_id, label, kind, country_code, region_code, latitude, longitude, provenance, confidence, resolution_status, verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                workspace_id,
+                mention.text,
+                mention.kind,
+                mention.country_code,
+                mention.region_code,
+                mention.latitude,
+                mention.longitude,
+                json.dumps(mention.provenance.to_dict(), ensure_ascii=False),
+                mention.confidence,
+                "resolved" if mention.latitude is not None else "unresolved",
+                0,
+            ),
+        )
+        location = db.execute(
+            "SELECT id FROM locations WHERE workspace_id = ? AND label = ? AND latitude IS ? AND longitude IS ? ORDER BY id DESC LIMIT 1",
+            (workspace_id, mention.text, mention.latitude, mention.longitude),
+        ).fetchone()
+        if location:
+            db.execute("INSERT OR IGNORE INTO item_locations(item_id, location_id, relation) VALUES (?, ?, 'mentioned')", (item_id, location[0]))
 
 
 @app.get("/health")
@@ -587,6 +616,7 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
                         (workspace_id, item_id, raw_observation_id, "connector_normalisation_and_topic_matching"),
                     )
                     _persist_parser_location(db, workspace_id, item_id, item)
+                    _persist_extracted_locations(db, workspace_id, item_id, item.title, item.summary, item.url)
 
         execute(
             """
@@ -1193,6 +1223,121 @@ def route_awareness_route(workspace_id: int, payload: dict) -> dict:
     return route_awareness(workspace_id, payload)
 
 
+def _route_findings(workspace_id: int, waypoints: list[list[float]], radius_km: float) -> list[dict]:
+    markers = map_markers(workspace_id)
+    findings = []
+    for marker in markers:
+        distances = [haversine_km(point, (marker["latitude"], marker["longitude"])) for point in waypoints]
+        if distances and min(distances) <= radius_km:
+            findings.append({**marker, "distance_km": round(min(distances), 3)})
+    return sorted(findings, key=lambda item: item["distance_km"])
+
+
+def _store_route_updates(workspace_id: int, route_id: int, findings: list[dict]) -> None:
+    for finding in findings:
+        execute(
+            "INSERT INTO route_updates(workspace_id, route_id, update_type, severity, summary, item_id, distance_km, observed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                workspace_id,
+                route_id,
+                "source_observation",
+                finding.get("severity", "unknown"),
+                f"Source-backed observation near route: {finding.get('label', 'Unnamed location')}",
+                finding.get("item_id"),
+                finding.get("distance_km"),
+                finding.get("observed_at"),
+            ),
+        )
+
+
+@app.post("/api/workspaces/{workspace_id}/routes/plan", status_code=201)
+def plan_route(workspace_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    try:
+        waypoints = normalize_waypoints(payload.get("waypoints"))
+        route = fetch_route(
+            waypoints,
+            profile=str(payload.get("profile", "driving")),
+            alternatives=bool(payload.get("alternatives", True)),
+        )
+    except RoutingError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    radius_km = float(payload.get("radius_km", 5))
+    if radius_km < 0 or radius_km > 500:
+        raise HTTPException(400, "radius_km must be between 0 and 500")
+    route_points = [[point["latitude"], point["longitude"]] for point in route["waypoints"]]
+    geometry = route["routes"][0].get("geometry", {}).get("coordinates", [])
+    if geometry:
+        route_points = [[float(point[1]), float(point[0])] for point in geometry if len(point) >= 2]
+    findings = _route_findings(workspace_id, route_points, radius_km)
+    route_id = execute(
+        "INSERT INTO planned_routes(workspace_id, name, profile, waypoints, route_json, last_refreshed_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+        (workspace_id, str(payload.get("name", "Untitled route"))[:160], route["profile"], json.dumps(route["waypoints"]), json.dumps(route, ensure_ascii=False)),
+    )
+    _store_route_updates(workspace_id, route_id, findings)
+    stored = dict(rows("SELECT * FROM planned_routes WHERE id = ?", (route_id,))[0])
+    stored["route"] = route
+    stored["awareness"] = {"radius_km": radius_km, "findings": findings}
+    return stored
+
+
+@app.get("/api/workspaces/{workspace_id}/routes")
+def list_planned_routes(workspace_id: int) -> list[dict]:
+    result = []
+    for row in rows("SELECT * FROM planned_routes WHERE workspace_id = ? AND status != 'archived' ORDER BY updated_at DESC, id DESC", (workspace_id,)):
+        item = dict(row)
+        item["route"] = json.loads(item.pop("route_json", "{}"))
+        item["waypoints"] = json.loads(item["waypoints"])
+        result.append(item)
+    return result
+
+
+@app.get("/api/workspaces/{workspace_id}/routes/{route_id}")
+def get_planned_route(workspace_id: int, route_id: int) -> dict:
+    found = rows("SELECT * FROM planned_routes WHERE id = ? AND workspace_id = ?", (route_id, workspace_id))
+    if not found:
+        raise HTTPException(404, "Route not found")
+    item = dict(found[0])
+    item["route"] = json.loads(item.pop("route_json", "{}"))
+    item["waypoints"] = json.loads(item["waypoints"])
+    item["updates"] = [dict(row) for row in rows("SELECT * FROM route_updates WHERE route_id = ? ORDER BY created_at DESC, id DESC", (route_id,))]
+    return item
+
+
+@app.post("/api/workspaces/{workspace_id}/routes/{route_id}/refresh")
+def refresh_planned_route(workspace_id: int, route_id: int) -> dict:
+    found = rows("SELECT * FROM planned_routes WHERE id = ? AND workspace_id = ?", (route_id, workspace_id))
+    if not found:
+        raise HTTPException(404, "Route not found")
+    stored = found[0]
+    try:
+        route = fetch_route(json.loads(stored["waypoints"]), profile=stored["profile"], alternatives=True)
+    except RoutingError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    execute("UPDATE planned_routes SET route_json = ?, last_refreshed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?", (json.dumps(route, ensure_ascii=False), route_id, workspace_id))
+    geometry = route["routes"][0].get("geometry", {}).get("coordinates", [])
+    route_points = [[float(point[1]), float(point[0])] for point in geometry if len(point) >= 2] or [[point["latitude"], point["longitude"]] for point in route["waypoints"]]
+    findings = _route_findings(workspace_id, route_points, 5)
+    _store_route_updates(workspace_id, route_id, findings)
+    return {"route_id": route_id, "route": route, "awareness": {"radius_km": 5, "findings": findings}, "refreshed": True}
+
+
+@app.get("/api/workspaces/{workspace_id}/routes/{route_id}/awareness")
+def planned_route_awareness(workspace_id: int, route_id: int, radius_km: float = Query(5, ge=0, le=500)) -> dict:
+    found = rows("SELECT * FROM planned_routes WHERE id = ? AND workspace_id = ?", (route_id, workspace_id))
+    if not found:
+        raise HTTPException(404, "Route not found")
+    route = json.loads(found[0]["route_json"] or "{}")
+    geometry = (route.get("routes") or [{}])[0].get("geometry", {}).get("coordinates", [])
+    waypoints = [[float(point[1]), float(point[0])] for point in geometry if len(point) >= 2]
+    if not waypoints:
+        waypoints = [[point["latitude"], point["longitude"]] for point in json.loads(found[0]["waypoints"])]
+    findings = _route_findings(workspace_id, waypoints, radius_km)
+    _store_route_updates(workspace_id, route_id, findings)
+    return {"route_id": route_id, "radius_km": radius_km, "findings": findings, "last_refreshed_at": found[0]["last_refreshed_at"]}
+
+
 @app.post("/api/workspaces/{workspace_id}/webhooks/{source_id}", status_code=201)
 def receive_webhook(workspace_id: int, source_id: int, payload: dict, event_name: str | None = None) -> dict:
     source_rows = rows("SELECT * FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id))
@@ -1406,6 +1551,39 @@ def task_workflow_api(workspace_id: int, workflow_type: str, workflow_id: int, p
 @app.get("/api/geospatial/extract")
 def geospatial_extract(text: str = Query(min_length=1, max_length=20_000), source: str = "text") -> list[dict]:
     return [location.to_dict() for location in extract_locations(text, source=source)]
+
+
+@app.post("/api/geospatial/geocode")
+def geospatial_geocode(payload: dict) -> list[dict]:
+    try:
+        return geocode(str(payload.get("query", "")), country_codes=payload.get("country_codes"), limit=int(payload.get("limit", 5)))
+    except GeocodingError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.post("/api/workspaces/{workspace_id}/geospatial/locations/{location_id}/resolve")
+def resolve_workspace_location(workspace_id: int, location_id: int, payload: dict) -> dict:
+    found = rows("SELECT * FROM locations WHERE id = ? AND workspace_id = ?", (location_id, workspace_id))
+    if not found:
+        raise HTTPException(404, "Location not found")
+    candidate = payload.get("candidate") if isinstance(payload.get("candidate"), dict) else payload
+    try:
+        latitude, longitude = validate_coordinates(candidate.get("latitude"), candidate.get("longitude"))
+    except (AttributeError, ValueError, TypeError) as exc:
+        raise HTTPException(400, "candidate latitude and longitude are required and must be valid") from exc
+    evidence_id = payload.get("evidence_id")
+    verified = bool(payload.get("verified", False))
+    if verified:
+        if evidence_id is None or not rows("SELECT id FROM evidence_fragments WHERE id = ? AND workspace_id = ?", (evidence_id, workspace_id)):
+            raise HTTPException(400, "verified resolution requires workspace evidence_id")
+    provenance = candidate.get("provider", "user")
+    execute(
+        "UPDATE locations SET latitude = ?, longitude = ?, provenance = ?, confidence = ?, resolution_status = ?, verified = ? WHERE id = ? AND workspace_id = ?",
+        (latitude, longitude, str(provenance), float(payload.get("confidence", candidate.get("importance") or 0.6)), "verified" if verified else "candidate", int(verified), location_id, workspace_id),
+    )
+    if evidence_id:
+        execute("UPDATE item_locations SET evidence_id = ? WHERE location_id = ? AND item_id IN (SELECT id FROM items WHERE workspace_id = ?)", (evidence_id, location_id, workspace_id))
+    return dict(rows("SELECT * FROM locations WHERE id = ?", (location_id,))[0])
 
 
 @app.post("/api/geospatial/normalize")
@@ -1683,6 +1861,7 @@ async def import_file(workspace_id: int, file: UploadFile = File(...)) -> dict:
                 db.execute("INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)", (item_id, item.title, item.summary, "\n".join(matched), None, None, None))
                 db.execute("INSERT INTO provenance_records(workspace_id, item_id, raw_observation_id, transformation) VALUES (?, ?, ?, ?)", (workspace_id, item_id, raw_id, "local_file_normalisation"))
                 _persist_parser_location(db, workspace_id, item_id, item)
+                _persist_extracted_locations(db, workspace_id, item_id, item.title, item.summary, item.url)
     return {"filename": filename, "source_id": source_id, "items": len(source_items), "inserted": inserted, "metadata": metadata}
 
 
