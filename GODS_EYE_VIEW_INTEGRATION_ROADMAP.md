@@ -684,3 +684,319 @@ This integration is complete when Synoptic can:
 - operate without paid providers or external AI;
 - export a defensible, cited research package;
 - pass deterministic, security, provider, geospatial, voice, and deployment tests.
+
+
+## AlternativeTo six-product expansion
+
+The audit of the exact [God’s Eye View AlternativeTo page](https://alternativeto.net/software/gods-eye-view/) identified six alternatives:
+
+1. World Monitor
+2. World Wide View
+3. World Monitor GDELT
+4. War Monitor
+5. World News Pulse
+6. Mappit
+
+AlternativeTo is a discovery source, not an authoritative technical source. Product identity, implementation, licensing, and data rights must be verified independently before adoption.
+
+### Comparative decision
+
+| Product | Primary contribution | Model dependence | Synoptic priority |
+|---|---|---:|---:|
+| World Monitor | Multi-domain source aggregation, APIs, MCP, caching, alerts | Mixed | Critical |
+| World Wide View | Plugin-driven geospatial platform and event bus | Low/unclear for core | Very high |
+| World Monitor GDELT | GDELT/media-signal mapping | High/unclear | Medium |
+| War Monitor | Verification, source families, conflict threads, reconciliation | High | Very high |
+| World News Pulse | Lightweight GDELT map, tone, rankings, snapshots | Limited/unclear | Medium |
+| Mappit | Place-time corpus, storylines, replay, map layers, MCP | High | Very high |
+
+### World Monitor requirements
+
+Study and implement:
+
+- one canonical service layer behind frontend, REST, MCP, CLI, SDK, voice, and scheduled jobs;
+- source-specific manifests, freshness, attribution, fallbacks, and provider limits;
+- independent provider loading so one failed source does not suppress the rest;
+- cached normalized snapshots;
+- source-health and entitlement states;
+- cross-domain layers for conflict, aviation, maritime, markets, cyber, disasters, energy, infrastructure, health, and humanitarian data;
+- authenticated MCP execution with optional public capability discovery;
+- source-aware alerts, cooldowns, delivery records, and webhook verification;
+- separate raw observations, deterministic aggregates, derived scores, and model-generated analysis;
+- generated or shared API contracts to prevent UI/API schema drift.
+
+Do not copy AGPL-3.0 code or external provider data without a deliberate licence and data-terms review.
+
+### World Wide View requirements
+
+Study and implement:
+
+- source/plugin manifests;
+- declared capabilities and permissions;
+- a typed internal event bus;
+- REST for historical research and SSE/WebSocket for live updates;
+- lazy activation of expensive layers;
+- renderer-neutral GeoJSON and entity artifacts;
+- plugin/source separation from the map renderer;
+- controlled Agent Bus commands for focusing maps, evidence, timelines, and layers.
+
+Synoptic plugins must run in controlled workers or isolated processes, use registered host allowlists, declare permissions, expose licence/retention metadata, be revocable, and have resource limits. Do not execute untrusted plugins in the main browser context. Do not copy the Elastic-2.0 core without licence analysis.
+
+### World Monitor GDELT requirements
+
+Treat this as a separate and technically ambiguous product identity, not as the canonical open-source World Monitor repository.
+
+Use the underlying GDELT concept as a registered media-signal provider:
+
+```text
+GDELT record
+  → media observation
+  → location candidate
+  → time-window aggregation
+  → source-family analysis
+  → event hypothesis
+```
+
+Every GDELT-derived record must preserve:
+
+- article count;
+- distinct publishers;
+- source-family count;
+- language;
+- time window;
+- geographic role and precision;
+- grid resolution;
+- tone and theme;
+- media-volume bias;
+- verification state;
+- original source links.
+
+A media signal must never be treated as a confirmed event without independent evidence.
+
+### War Monitor requirements
+
+Implement the deterministic parts of the documented conflict pipeline:
+
+- event records separate from source articles;
+- RSS, Telegram, OSINT, and other connector outputs;
+- hashing and exact/fuzzy deduplication;
+- source-family grouping;
+- event taxonomy;
+- location and actor extraction;
+- corroboration;
+- verification states;
+- conflict/research threads;
+- reconciliation passes;
+- event correction and withdrawal;
+- severity components;
+- source-linked timelines;
+- configurable threshold alerts.
+
+Verification state machine:
+
+```text
+unverified
+  → single-source
+  → corroborated
+  → confirmed
+
+confirmed
+  → disputed
+  → downgraded
+  → withdrawn
+```
+
+Every transition must preserve the previous state, new state, evidence IDs, source-family count, rule version, timestamp, and automatic/human origin.
+
+Do not use model-generated classification, geolocation, severity, threading, or confirmation as the deterministic authority.
+
+### World News Pulse requirements
+
+Implement a lightweight GDELT media-signal surface:
+
+- scheduled 15-minute or source-configured snapshots;
+- headline search;
+- deterministic theme filters;
+- country and location grouping;
+- tone and intensity visualizations;
+- reproducible high-impact and unexpected rankings;
+- direct original-source links;
+- saved query parameters;
+- historical snapshots.
+
+Every ranking must expose its formula version, input window, source count, source diversity, and bias caveat. Tone, volume, or “impact” must not be presented as factual event severity.
+
+### Mappit requirements
+
+Adopt the place-and-time research model:
+
+```text
+place + time + storyline + evidence
+```
+
+Implement:
+
+- durable place records;
+- versioned observations and daily snapshots;
+- storylines and event threads;
+- independent-source counts;
+- publisher identity and source-family relationships;
+- source-link validation;
+- location roles;
+- historical map replay;
+- typed map layers;
+- user pins and collections;
+- private/public visibility;
+- collaborative comments and moderation;
+- route and directions artifacts;
+- read-only MCP tools.
+
+A location must preserve its role:
+
+```text
+event_location
+mentioned_location
+actor_location
+source_location
+route_location
+affected_area
+```
+
+Mappit.ai’s AI classification, geolocation, clustering, analysis, and assistant features remain optional inspirations, not core requirements. Do not conflate Mappit.ai with the older mappit.net participatory-mapping service.
+
+## New Synoptic data model additions
+
+Add first-class records for:
+
+- `source_families`;
+- `publisher_relationships`;
+- `observation_versions`;
+- `event_records`;
+- `event_evidence`;
+- `event_links`;
+- `verification_transitions`;
+- `severity_components`;
+- `research_threads`;
+- `thread_events`;
+- `alert_rules`;
+- `alert_instances`;
+- `alert_deliveries`;
+- `media_signals`;
+- `map_layers`;
+- `map_artifacts`;
+- `map_annotations`;
+- `forecast_records`;
+- `forecast_probability_history`;
+- `forecast_resolutions`;
+- `forecast_scores`.
+
+Every event, claim, location, alert, map layer, and forecast must link to source lineage and evidence.
+
+## New deterministic alert lifecycle
+
+```text
+candidate
+  → active
+  → updated
+  → stale
+  → resolved
+  → expired
+  → withdrawn
+```
+
+Alert rules must support:
+
+- geography and geofences;
+- event type;
+- source and source family;
+- freshness;
+- verification state;
+- confidence;
+- severity components;
+- independent-source count;
+- escalation delta;
+- cooldown;
+- acknowledgement;
+- delivery history;
+- source failure conditions.
+
+## New historical replay requirement
+
+Synoptic must never represent only the current state. It must preserve what was known at each point in time:
+
+- observations available at that time;
+- source health at that time;
+- verification state at that time;
+- evidence supporting the state;
+- later corrections and downgrades;
+- reports generated from the historical state.
+
+## New plugin and extension security requirements
+
+Any source/plugin extension must declare:
+
+- plugin ID and version;
+- publisher;
+- permissions;
+- registered network hosts;
+- licence;
+- data retention;
+- resource limits;
+- signature or explicit trust state;
+- sandbox mode;
+- revocation state.
+
+Extensions must not receive arbitrary shell, SQL, filesystem, credential, or network access.
+
+## Optional forecasting phase
+
+Forecasting is not part of Synoptic’s inference-free core. After the evidence platform is mature, add an isolated forecasting ledger with:
+
+- explicit forecast questions;
+- resolvability criteria;
+- probability history;
+- evidence snapshots;
+- assumptions and counterevidence;
+- forecast horizon;
+- methodology version;
+- resolution;
+- Brier score;
+- calibration history;
+- source/domain reliability.
+
+Observed facts, deterministic indicators, hypotheses, model interpretations, and forecasts must remain separate object types.
+
+## Revised implementation order
+
+1. Baseline reconciliation and current defect fixes.
+2. Source registry, manifests, provider limits, licensing, and health.
+3. Versioned observations, evidence, publishers, and source families.
+4. Deterministic events, deduplication, verification, threads, and reconciliation.
+5. Geospatial provenance, location roles, geometry, geofences, and routing.
+6. Deterministic alert rules, lifecycle, delivery, and audit.
+7. Canonical REST/MCP/CLI/voice tool surfaces.
+8. Place-time research UI, historical replay, map artifacts, and collaboration.
+9. Optional bounded model adapter.
+10. Optional forecast ledger and calibration.
+11. Security, licensing, resource, accessibility, backup, and release qualification.
+
+## Final design rule
+
+Synoptic must remain useful with zero inference:
+
+- ingestion;
+- aggregation;
+- search;
+- deduplication;
+- source comparison;
+- evidence inspection;
+- event verification;
+- timelines;
+- maps;
+- routing;
+- alerts;
+- reports;
+- MCP;
+- voice commands.
+
+Models may enrich, translate, summarize, propose clusters, or generate optional forecasts, but they must never be the foundation, authority, security boundary, or source of truth.
