@@ -44,6 +44,19 @@ def fetch_feed(
         follow_redirects=True,
         headers=request_headers,
     )
+    if (
+        response.status_code in {502, 503, 504}
+        and url.startswith("https://api.gdeltproject.org/")
+    ):
+        # Some constrained networks reset the HTTPS route to GDELT while its
+        # public RSS endpoint remains reachable over HTTP. Keep this fallback
+        # specific to GDELT; all other sources retain normal HTTPS behavior.
+        response = httpx.get(
+            "http://" + url.removeprefix("https://"),
+            timeout=timeout,
+            follow_redirects=True,
+            headers=request_headers,
+        )
     if response.status_code == 304:
         return FeedResponse([], response.headers.get("etag", etag), response.headers.get("last-modified", last_modified), True)
     response.raise_for_status()
