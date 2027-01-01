@@ -875,3 +875,6 @@ The God’s Eye View integration roadmap now includes the complete audit of all 
 The expansion covers deterministic event intelligence, source-family deduplication, verification states, reconciliation, place-time research, historical replay, geospatial provenance, alert lifecycles, permissioned plugins, GDELT media signals, MCP/API parity, collaboration, and an optional isolated forecasting ledger.
 
 See [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+ 
+Forecasting is now a first-class roadmap capability. Synoptic will support transparent forecasts of future incidents, conflicts, disruptions, hazards, and other measurable outcomes using historical and live evidence. The deterministic forecasting path comes first; model-assisted forecasts remain optional, bounded, validated, and clearly separated from observed facts.
