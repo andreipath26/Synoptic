@@ -848,3 +848,21 @@ used by the headless deployment and opens the bundled GUI in an application
 window when Chromium or Google Chrome is available, otherwise in the default
 browser. The exact GUI target is documented in
 [docs/design/SYNOPTIC_UI_REFERENCE.md](docs/design/SYNOPTIC_UI_REFERENCE.md).
+
+
+## God’s Eye View integration roadmap
+
+The complete architectural integration plan derived from the live God’s Eye View repository is documented in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+It covers:
+
+- source/provider manifests and normalized snapshots;
+- evidence, claims, entities, locations, and provenance;
+- typed tools and workflow runs;
+- geospatial extraction, verification, routing, and reachability;
+- deterministic voice commands and optional speech adapters;
+- MCP/API integration;
+- bounded small-model research;
+- security, privacy, licensing, resource adaptation, testing, and phased delivery.
+
+God’s Eye View is used as an architectural reference. Synoptic remains deterministic and usable with model inference disabled.
