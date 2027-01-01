@@ -1,0 +1,2 @@
+# Synoptic
+See what matters.
