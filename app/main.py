@@ -317,6 +317,8 @@ def discover_source_candidates(
     region: list[str] = Query(default=[]),
     kind: list[str] = Query(default=[]),
     modality: list[str] = Query(default=[]),
+    family: list[str] = Query(default=[]),
+    role: list[str] = Query(default=[]),
     limit: int = Query(20, ge=1, le=100),
 ) -> dict:
     return discover_catalog_sources(
@@ -326,6 +328,8 @@ def discover_source_candidates(
         regions=region,
         kinds=kind,
         modalities=modality,
+        families=family,
+        roles=role,
         limit=limit,
     ).to_dict()
 
