@@ -1000,3 +1000,251 @@ Synoptic must remain useful with zero inference:
 - voice commands.
 
 Models may enrich, translate, summarize, propose clusters, or generate optional forecasts, but they must never be the foundation, authority, security boundary, or source of truth.
+
+
+## Forecasting is a first-class Synoptic subsystem
+
+Forecasting is not merely an optional future add-on. Synoptic must be able to estimate the likelihood of future incidents, conflicts, disruptions, hazards, and other user-defined outcomes from historical and live evidence.
+
+The core distinction is:
+
+~~~text
+observed facts
+      ↓
+deterministic indicators
+      ↓
+forecast features
+      ↓
+forecast model or rule
+      ↓
+probability with horizon
+      ↓
+later outcome resolution
+      ↓
+calibration and scoring
+~~~
+
+Synoptic must never present a forecast as a fact, prediction certainty, or operational guarantee.
+
+### Forecast types
+
+Support forecasts for:
+
+- incident occurrence;
+- conflict escalation;
+- conflict spread;
+- infrastructure failure;
+- route or access disruption;
+- humanitarian deterioration;
+- protest or unrest activity;
+- cyber incident recurrence;
+- disaster impact;
+- supply or transport disruption;
+- source or signal anomalies;
+- user-defined measurable outcomes.
+
+Each forecast must define:
+
+- a precise question;
+- geographic scope;
+- event/outcome definition;
+- forecast horizon;
+- probability;
+- baseline;
+- evidence snapshot;
+- indicators used;
+- assumptions;
+- counterevidence;
+- uncertainty;
+- methodology version;
+- publication time;
+- resolution criteria;
+- resolution time;
+- outcome;
+- calibration score.
+
+Example:
+
+~~~json
+{
+  "question": "Will a road closure be reported within this corridor during the next 72 hours?",
+  "scope": {
+    "geometry": {},
+    "location_id": "loc-123"
+  },
+  "horizon": {
+    "start": "...",
+    "end": "..."
+  },
+  "probability": 0.63,
+  "baseline_probability": 0.18,
+  "evidence_ids": ["ev-1", "ev-2"],
+  "indicators": [
+    "increasing incident velocity",
+    "weather deterioration",
+    "two independent disruption reports"
+  ],
+  "counterevidence": [],
+  "methodology": "deterministic-risk-v1",
+  "status": "open"
+}
+~~~
+
+### Deterministic forecasting core
+
+The inference-free forecasting path must use explainable features such as:
+
+- historical event frequency;
+- recurrence intervals;
+- event velocity;
+- escalation or de-escalation trend;
+- geographic spread;
+- proximity to infrastructure;
+- source-family diversity;
+- corroboration;
+- freshness;
+- seasonality;
+- change points;
+- persistence;
+- missing-data penalties;
+- related historical episodes;
+- known leading indicators;
+- baseline rates.
+
+The deterministic engine may use:
+
+- moving averages;
+- exponentially weighted rates;
+- survival/hazard estimates;
+- Bayesian updating with explicit priors;
+- change-point detection;
+- logistic or count models;
+- state-transition models;
+- calibrated rule scores;
+- historical analogues.
+
+Every forecast must expose which method produced it and how each indicator affected the result.
+
+### Optional model-assisted forecasting
+
+A small model may propose:
+
+- additional indicators;
+- alternative hypotheses;
+- event relationships;
+- candidate forecasts;
+- counterarguments;
+- narrative explanations.
+
+It may not silently publish a forecast. Model-assisted forecasts must pass deterministic validation and be stored with:
+
+- model/provider;
+- model version;
+- prompt or input-packet version;
+- evidence IDs;
+- output schema;
+- uncertainty;
+- validation result;
+- human approval state where required.
+
+### Forecast updates
+
+Forecasts must be versioned rather than overwritten:
+
+~~~text
+0.31 → 0.44 → 0.67 → 0.52 → resolved
+~~~
+
+Every update records:
+
+- previous probability;
+- new probability;
+- delta;
+- new evidence;
+- changed assumptions;
+- source failures;
+- update reason;
+- timestamp;
+- responsible workflow;
+- model or rule version.
+
+### Forecast resolution and scoring
+
+A forecast cannot be evaluated until its outcome definition is resolved.
+
+For binary outcomes, Synoptic should calculate the Brier score:
+
+~~~text
+Brier score = (probability - outcome)^2
+~~~
+
+The system should provide:
+
+- calibration curves;
+- reliability diagrams;
+- Brier scores;
+- resolution and sharpness;
+- performance by domain;
+- performance by geographic region;
+- performance by forecast horizon;
+- performance by source set;
+- performance by methodology version;
+- comparison of deterministic and model-assisted methods.
+
+Accuracy must not be evaluated only by whether an event happened. A forecast that assigns 0.51 to everything is different from a calibrated forecast that distinguishes high and low risk.
+
+### Forecast safety and presentation
+
+The UI must clearly separate:
+
+- observed evidence;
+- deterministic indicators;
+- hypotheses;
+- forecast probability;
+- model interpretation;
+- resolved outcome.
+
+Every forecast view must show:
+
+- probability;
+- horizon;
+- scope;
+- confidence/uncertainty;
+- baseline;
+- evidence;
+- counterevidence;
+- method;
+- last update;
+- missing data;
+- resolution status;
+- calibration history where available.
+
+Use language such as:
+
+- “estimated likelihood”;
+- “based on available evidence”;
+- “uncertainty is high because…”;
+- “not a confirmed event”;
+- “data coverage is incomplete”.
+
+Do not use:
+
+- “will happen”;
+- “guaranteed”;
+- “confirmed future event”;
+- a single unexplained risk number.
+
+### Forecasting roadmap placement
+
+Forecasting becomes a core vertical after the evidence/event foundation:
+
+1. versioned observations and provenance;
+2. event/evidence/entity/location model;
+3. source independence and verification;
+4. deterministic indicators and alerting;
+5. forecast objects, horizons, updates, and resolution;
+6. historical backtesting and calibration;
+7. optional model-assisted forecasts;
+8. forecasting dashboards, reports, and MCP tools.
+
+Forecasting must remain separate from operational decision authority. Synoptic provides evidence-backed estimates and transparent uncertainty; users remain responsible for decisions.
