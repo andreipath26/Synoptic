@@ -109,6 +109,24 @@ def test_claim_annotation_and_graph_api_are_real_workspace_operations() -> None:
         assert client.get(f"/api/workspaces/{workspace['id']}/graph").status_code == 200
 
 
+def test_search_filters_evidence_and_analysis_summaries() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Search analysis"}).json()
+        source = client.post(f"/api/workspaces/{workspace['id']}/sources", json={"name": "Research", "url": "https://example.test/data", "kind": "json_api", "modality": "structured", "source_family": "research"}).json()
+        with patch("app.main.collect_source") as collect:
+            collect.return_value = type("Result", (), {"items": [FeedItem("Alpha study", "https://example.test/a", "Alpha finding", "2027-01-01T10:00:00Z", "search-a"), FeedItem("Beta study", "https://example.test/b", "Beta finding", "2027-01-02T10:00:00Z", "search-b")], "etag": None, "last_modified": None, "raw_payload": "{}"})()
+            client.post(f"/api/workspaces/{workspace['id']}/ingest")
+        items = client.get(f"/api/workspaces/{workspace['id']}/items").json()
+        client.post(f"/api/workspaces/{workspace['id']}/evidence", json={"item_id": items[0]["id"], "quote": "Alpha finding", "confidence": 0.9})
+        result = client.get(f"/api/workspaces/{workspace['id']}/search", params={"q": "finding", "modality": "structured", "has_evidence": "true", "confidence_min": 0.8})
+        assert result.status_code == 200
+        assert [item["title"] for item in result.json()] == ["Alpha study"]
+        comparison = client.get(f"/api/workspaces/{workspace['id']}/analysis/source-comparison").json()
+        assert comparison[0]["observations"] == 2
+        series = client.get(f"/api/workspaces/{workspace['id']}/analysis/time-series", params={"bucket": "day"}).json()
+        assert len(series) == 2
+
+
 def test_default_workspace_and_feed_discovery() -> None:
     with TestClient(app) as client:
         workspaces = client.get("/api/workspaces").json()
