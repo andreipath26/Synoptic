@@ -14,7 +14,7 @@ def interpret(text: str) -> Command:
     normalized = " ".join(text.strip().lower().split())
     if normalized in {"help", "what can i say", "commands"}:
         return Command("help", explanation="List available deterministic commands.")
-    if re.search(r"\b(run|start|update|refresh)\b.*\b(update|sources|feeds)\b", normalized):
+    if normalized in {"update", "refresh", "run update", "refresh sources"} or re.search(r"\b(run|start|update|refresh)\b.*\b(update|sources|feeds)\b", normalized):
         return Command("ingest", explanation="Run a collection pass for the active workspace.")
     match = re.match(r"(?:search|find)\s+(?:for\s+)?(.+)", normalized)
     if match:
