@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-deb:
@@ -51,4 +51,15 @@ jobs:
           name: synoptic-deb
           path: synoptic_0.1.0_all.deb
           if-no-files-found: error
-          retention-days: 30\n\n      - name: Publish GitHub release asset\n        if: github.ref == 'refs/heads/main'\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n        run: |\n          gh release create \\\n            "synoptic-v0.1.0-build.${{ github.run_number }}" \\\n            synoptic_0.1.0_all.deb \\\n            --repo "$GITHUB_REPOSITORY" \\\n            --title "Synoptic v0.1.0 build ${{ github.run_number }}" \\\n            --notes "Synoptic Debian installer built and validated by GitHub Actions."
+          retention-days: 30
+
+      - name: Publish GitHub release asset
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "synoptic-v0.1.0-build.${{ github.run_number }}" \
+            synoptic_0.1.0_all.deb \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Synoptic v0.1.0 build ${{ github.run_number }}" \
+            --notes "Synoptic Debian installer built and validated by GitHub Actions."
