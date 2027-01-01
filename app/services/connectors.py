@@ -1,0 +1,53 @@
+"""Small connector registry used by the ingestion pipeline.
+
+Each connector returns the same result shape. The ingestion service owns
+storage, matching, and provenance; connectors only fetch and normalise data.
+"""
+
+import json
+from dataclasses import dataclass
+
+from app.services.rss import FeedItem, fetch_feed, fetch_gdelt_events
+from app.services.web import fetch_webpage
+from app.services.public_data import fetch_gdacs, fetch_reliefweb, fetch_usgs, fetch_json_records
+
+
+@dataclass
+class ConnectorResult:
+    items: list[FeedItem]
+    etag: str | None = None
+    last_modified: str | None = None
+    raw_payload: str = ""
+
+
+def collect_source(source, *, feed_fetcher=fetch_feed, gdelt_fetcher=fetch_gdelt_events, webpage_fetcher=fetch_webpage) -> ConnectorResult:
+    kind = source["kind"]
+    if kind == "gdelt":
+        items = gdelt_fetcher()
+        return ConnectorResult(items, raw_payload=json.dumps([item.__dict__ for item in items]))
+    if kind == "webpage":
+        item = webpage_fetcher(source["url"])
+        return ConnectorResult([item], raw_payload=json.dumps(item.__dict__))
+    if kind == "usgs":
+        result = fetch_usgs(source["url"])
+        return ConnectorResult(result.items, raw_payload=result.raw_payload)
+    if kind == "gdacs":
+        result = fetch_gdacs()
+        return ConnectorResult(result.items, raw_payload=result.raw_payload)
+    if kind == "reliefweb":
+        result = fetch_reliefweb(appname=None)
+        return ConnectorResult(result.items, raw_payload=result.raw_payload)
+    if kind == "json_api":
+        result = fetch_json_records(source["url"])
+        return ConnectorResult(result.items, raw_payload=result.raw_payload)
+    response = feed_fetcher(
+        source["url"],
+        etag=source["etag"],
+        last_modified=source["last_modified"],
+    )
+    return ConnectorResult(
+        response.items,
+        response.etag,
+        response.last_modified,
+        json.dumps([item.__dict__ for item in response.items]),
+    )
