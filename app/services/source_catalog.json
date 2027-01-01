@@ -1,6 +1,6 @@
 {
   "version": "2027-01-01",
-  "description": "Global free-first public-source catalog. Publisher country is metadata, not a quality ranking; records are inspectable, replaceable, and filtered by user scope.",
+  "description": "Global free-first public-source catalog spanning news, official records, observations, datasets, research, geospatial data, humanitarian information, cybersecurity, software, and user-selectable on-demand sources. Publisher country is metadata, not a quality ranking; records are inspectable, replaceable, and filtered by user scope.",
   "sources": [
     {
       "id": "gdelt-global-events",
@@ -35,7 +35,10 @@
         "world events",
         "international developments"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "events",
+      "data_role": "event",
+      "access_mode": "public"
     },
     {
       "id": "reliefweb-updates",
@@ -69,7 +72,10 @@
         "disaster response",
         "relief updates"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "humanitarian",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "gdacs-alerts",
@@ -104,7 +110,10 @@
         "natural hazards",
         "emergency alerts"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "disaster",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "usgs-earthquakes",
@@ -138,7 +147,10 @@
         "seismic activity",
         "earthquake alerts"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "disaster",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "nasa-firms",
@@ -173,7 +185,10 @@
         "active fires",
         "fire monitoring"
       ],
-      "default_enabled": false
+      "default_enabled": true,
+      "source_family": "environment",
+      "data_role": "observation",
+      "access_mode": "webpage"
     },
     {
       "id": "who-disease-outbreak-news",
@@ -207,7 +222,10 @@
         "public health",
         "epidemic updates"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "public-health",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "un-news-multilingual",
@@ -246,7 +264,10 @@
         "international affairs",
         "united nations"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "aljazeera-world",
@@ -286,7 +307,10 @@
         "middle east news",
         "arabic international news"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "dw-world",
@@ -330,7 +354,10 @@
         "europe news",
         "multilingual international news"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "france24-world",
@@ -371,7 +398,10 @@
         "francophone news",
         "africa news"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "nhk-world",
@@ -408,7 +438,10 @@
         "east Asia news",
         "Japanese news"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "news",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "cna-asia",
@@ -446,7 +479,10 @@
         "Singapore news",
         "ASEAN news"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "africanews",
@@ -481,7 +517,10 @@
         "African news",
         "Sahel news"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "sabc-news",
@@ -515,7 +554,10 @@
         "South Africa news",
         "southern Africa news"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "trt-world",
@@ -554,7 +596,10 @@
         "middle east news",
         "world news"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "the-hindu-india",
@@ -588,7 +633,10 @@
         "India news",
         "South Asia news"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "prensa-latina",
@@ -627,7 +675,10 @@
         "Caribbean news",
         "Spanish international news"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "world-bank-data",
@@ -666,7 +717,10 @@
         "development data",
         "country indicators"
       ],
-      "default_enabled": false
+      "default_enabled": true,
+      "source_family": "economic",
+      "data_role": "dataset",
+      "access_mode": "webpage"
     },
     {
       "id": "guardian-world",
@@ -702,7 +756,10 @@
         "international",
         "europe"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "npr-world",
@@ -736,7 +793,10 @@
         "international",
         "americas"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "cbc-world",
@@ -770,7 +830,10 @@
         "world",
         "north america"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "abc-australia-world",
@@ -805,7 +868,10 @@
         "oceania",
         "asia"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "rnz-world",
@@ -840,7 +906,10 @@
         "Pacific",
         "world"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "rfi-english",
@@ -875,7 +944,10 @@
         "africa",
         "world"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "rfi-french",
@@ -910,7 +982,10 @@
         "africa",
         "world"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "voa-world",
@@ -946,7 +1021,10 @@
         "africa",
         "asia"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "arab-news",
@@ -982,7 +1060,10 @@
         "arab world",
         "world"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "al-arabiya-english",
@@ -1015,7 +1096,10 @@
         "middle east",
         "arab world"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "middle-east-eye",
@@ -1049,7 +1133,10 @@
         "palestine",
         "world"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "anadolu-world",
@@ -1087,7 +1174,10 @@
         "world",
         "middle east"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "euractiv",
@@ -1122,7 +1212,10 @@
         "european union",
         "policy"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "eu-commission-press",
@@ -1156,7 +1249,10 @@
         "policy",
         "official"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "government",
+      "data_role": "official-record",
+      "access_mode": "feed"
     },
     {
       "id": "eu-council-press",
@@ -1190,7 +1286,10 @@
         "policy",
         "official"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "government",
+      "data_role": "official-record",
+      "access_mode": "feed"
     },
     {
       "id": "balkan-insight",
@@ -1224,7 +1323,10 @@
         "europe",
         "investigations"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "kyiv-independent",
@@ -1259,7 +1361,10 @@
         "eastern europe",
         "world"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "moscow-times",
@@ -1294,7 +1399,10 @@
         "eastern europe",
         "world"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "eurasianet",
@@ -1329,7 +1437,10 @@
         "caucasus",
         "europe"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "times-of-india",
@@ -1364,7 +1475,10 @@
         "south asia",
         "asia"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "jakarta-post",
@@ -1398,7 +1512,10 @@
         "ASEAN",
         "asia"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "the-star-malaysia",
@@ -1432,7 +1549,10 @@
         "ASEAN",
         "asia"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "korea-herald",
@@ -1466,7 +1586,10 @@
         "east asia",
         "asia"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "chinadaily-world",
@@ -1501,7 +1624,10 @@
         "east asia",
         "world"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "punch-nigeria",
@@ -1535,7 +1661,10 @@
         "west africa",
         "africa"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "premium-times-nigeria",
@@ -1569,7 +1698,10 @@
         "west africa",
         "investigations"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "ghanaweb",
@@ -1603,7 +1735,10 @@
         "west africa",
         "africa"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "daily-maverick",
@@ -1637,7 +1772,10 @@
         "southern africa",
         "africa"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "news24",
@@ -1671,7 +1809,10 @@
         "southern africa",
         "africa"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "east-african",
@@ -1705,7 +1846,10 @@
         "east africa",
         "africa"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "nasa-breaking-news",
@@ -1739,7 +1883,10 @@
         "space",
         "science"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "science",
+      "data_role": "research",
+      "access_mode": "feed"
     },
     {
       "id": "noaa-news",
@@ -1773,7 +1920,10 @@
         "weather",
         "climate"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "environment",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "esa-news",
@@ -1808,7 +1958,10 @@
         "space",
         "science"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "science",
+      "data_role": "research",
+      "access_mode": "feed"
     },
     {
       "id": "ecdc-news",
@@ -1842,7 +1995,10 @@
         "disease",
         "europe"
       ],
-      "default_enabled": false
+      "default_enabled": true,
+      "source_family": "public-health",
+      "data_role": "observation",
+      "access_mode": "feed"
     },
     {
       "id": "fao-news",
@@ -1877,7 +2033,10 @@
         "agriculture",
         "hunger"
       ],
-      "default_enabled": false
+      "default_enabled": true,
+      "source_family": "humanitarian",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "wfp-news",
@@ -1912,7 +2071,10 @@
         "humanitarian",
         "relief"
       ],
-      "default_enabled": false
+      "default_enabled": true,
+      "source_family": "humanitarian",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "unicef-press",
@@ -1947,7 +2109,10 @@
         "humanitarian",
         "health"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "humanitarian",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "unhcr-news",
@@ -1983,7 +2148,10 @@
         "displacement",
         "humanitarian"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "humanitarian",
+      "data_role": "bulletin",
+      "access_mode": "feed"
     },
     {
       "id": "iaea-news",
@@ -2017,7 +2185,10 @@
         "energy",
         "international"
       ],
-      "default_enabled": false
+      "default_enabled": true,
+      "source_family": "government",
+      "data_role": "official-record",
+      "access_mode": "feed"
     },
     {
       "id": "oecd-news",
@@ -2052,7 +2223,10 @@
         "policy",
         "development"
       ],
-      "default_enabled": false
+      "default_enabled": true,
+      "source_family": "government",
+      "data_role": "official-record",
+      "access_mode": "feed"
     },
     {
       "id": "imf-news",
@@ -2086,7 +2260,10 @@
         "finance",
         "development"
       ],
-      "default_enabled": false
+      "default_enabled": true,
+      "source_family": "government",
+      "data_role": "official-record",
+      "access_mode": "feed"
     },
     {
       "id": "github-blog",
@@ -2120,7 +2297,10 @@
         "github",
         "technology"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "software",
+      "data_role": "publication",
+      "access_mode": "feed"
     },
     {
       "id": "github-changelog",
@@ -2154,7 +2334,10 @@
         "github",
         "releases"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "software",
+      "data_role": "publication",
+      "access_mode": "feed"
     },
     {
       "id": "mozilla-blog",
@@ -2188,7 +2371,10 @@
         "privacy",
         "technology"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "software",
+      "data_role": "publication",
+      "access_mode": "feed"
     },
     {
       "id": "ubuntu-blog",
@@ -2222,7 +2408,10 @@
         "ubuntu",
         "open source"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "software",
+      "data_role": "publication",
+      "access_mode": "feed"
     },
     {
       "id": "python-blog",
@@ -2256,7 +2445,10 @@
         "software",
         "open source"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "software",
+      "data_role": "publication",
+      "access_mode": "feed"
     },
     {
       "id": "nist-news",
@@ -2290,7 +2482,10 @@
         "cybersecurity",
         "science"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "research",
+      "data_role": "research",
+      "access_mode": "feed"
     },
     {
       "id": "cisa-advisories",
@@ -2324,7 +2519,10 @@
         "vulnerability",
         "advisory"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "cybersecurity",
+      "data_role": "advisory",
+      "access_mode": "feed"
     },
     {
       "id": "cert-eu-advisories",
@@ -2358,7 +2556,10 @@
         "europe",
         "advisory"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "cybersecurity",
+      "data_role": "advisory",
+      "access_mode": "feed"
     },
     {
       "id": "arxiv-ai",
@@ -2391,7 +2592,10 @@
         "artificial intelligence",
         "papers"
       ],
-      "default_enabled": true
+      "default_enabled": true,
+      "source_family": "research",
+      "data_role": "research",
+      "access_mode": "feed"
     },
     {
       "id": "arxiv-cs",
@@ -2424,7 +2628,10 @@
         "computer science",
         "papers"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "research",
+      "data_role": "research",
+      "access_mode": "feed"
     },
     {
       "id": "nature-news",
@@ -2457,7 +2664,10 @@
         "research",
         "nature"
       ],
-      "default_enabled": false
+      "default_enabled": false,
+      "source_family": "research",
+      "data_role": "research",
+      "access_mode": "feed"
     },
     {
       "id": "openstreetmap-blog",
@@ -2490,7 +2700,10 @@
         "open data",
         "geography"
       ],
-      "default_enabled": false
+      "default_enabled": true,
+      "source_family": "software",
+      "data_role": "publication",
+      "access_mode": "feed"
     },
     {
       "id": "bbc-world",
@@ -2526,7 +2739,768 @@
         "international news",
         "BBC"
       ],
-      "default_enabled": true
+      "default_enabled": false,
+      "source_family": "news",
+      "data_role": "bulletin",
+      "access_mode": "feed"
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "open-meteo",
+      "name": "Open-Meteo Weather API",
+      "url": "https://api.open-meteo.com/v1/forecast",
+      "kind": "weather",
+      "source_category": "environment",
+      "source_family": "environment",
+      "data_role": "observation",
+      "access_mode": "api",
+      "description": "Open weather and forecast data without an API key.",
+      "tags": [
+        "weather",
+        "forecast",
+        "climate"
+      ],
+      "discovery_queries": [
+        "weather",
+        "forecast",
+        "climate"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "noaa-active-alerts",
+      "name": "NOAA Active Weather Alerts",
+      "url": "https://api.weather.gov/alerts/active",
+      "kind": "json_api",
+      "source_category": "government",
+      "source_family": "government",
+      "data_role": "alert",
+      "access_mode": "api",
+      "description": "Official active weather alerts from the US National Weather Service.",
+      "tags": [
+        "weather",
+        "alerts",
+        "storms"
+      ],
+      "discovery_queries": [
+        "weather",
+        "alerts",
+        "storms"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "world-bank-indicators-api",
+      "name": "World Bank Indicators API",
+      "url": "https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json",
+      "kind": "json_api",
+      "source_category": "economic",
+      "source_family": "economic",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Machine-readable global development indicators.",
+      "tags": [
+        "economy",
+        "population",
+        "development",
+        "statistics"
+      ],
+      "discovery_queries": [
+        "economy",
+        "population",
+        "development",
+        "statistics"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "openalex-works",
+      "name": "OpenAlex Works API",
+      "url": "https://api.openalex.org/works",
+      "kind": "json_api",
+      "source_category": "research",
+      "source_family": "research",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Open scholarly works metadata and citation graph.",
+      "tags": [
+        "research",
+        "papers",
+        "citations",
+        "science"
+      ],
+      "discovery_queries": [
+        "research",
+        "papers",
+        "citations",
+        "science"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "crossref-works",
+      "name": "Crossref Works API",
+      "url": "https://api.crossref.org/works",
+      "kind": "json_api",
+      "source_category": "research",
+      "source_family": "research",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Public scholarly publication metadata.",
+      "tags": [
+        "research",
+        "papers",
+        "publishing",
+        "doi"
+      ],
+      "discovery_queries": [
+        "research",
+        "papers",
+        "publishing",
+        "doi"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "zenodo-records",
+      "name": "Zenodo Records API",
+      "url": "https://zenodo.org/api/records",
+      "kind": "json_api",
+      "source_category": "research",
+      "source_family": "research",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Open research outputs and datasets.",
+      "tags": [
+        "research",
+        "datasets",
+        "software",
+        "science"
+      ],
+      "discovery_queries": [
+        "research",
+        "datasets",
+        "software",
+        "science"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "hdx-datasets",
+      "name": "Humanitarian Data Exchange",
+      "url": "https://data.humdata.org/api/3/action/package_search",
+      "kind": "json_api",
+      "source_category": "humanitarian",
+      "source_family": "humanitarian",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Searchable humanitarian datasets from the HDX platform.",
+      "tags": [
+        "humanitarian",
+        "datasets",
+        "relief",
+        "countries"
+      ],
+      "discovery_queries": [
+        "humanitarian",
+        "datasets",
+        "relief",
+        "countries"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "data-europa-datasets",
+      "name": "data.europa.eu Dataset Search",
+      "url": "https://data.europa.eu/api/hub/search/datasets",
+      "kind": "json_api",
+      "source_category": "government",
+      "source_family": "government",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Public European datasets and metadata.",
+      "tags": [
+        "datasets",
+        "government",
+        "europe",
+        "statistics"
+      ],
+      "discovery_queries": [
+        "datasets",
+        "government",
+        "europe",
+        "statistics"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "nvd-cves",
+      "name": "NIST National Vulnerability Database",
+      "url": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+      "kind": "json_api",
+      "source_category": "cybersecurity",
+      "source_family": "cybersecurity",
+      "data_role": "advisory",
+      "access_mode": "api",
+      "description": "Public CVE and vulnerability records.",
+      "tags": [
+        "cybersecurity",
+        "cve",
+        "vulnerability",
+        "software"
+      ],
+      "discovery_queries": [
+        "cybersecurity",
+        "cve",
+        "vulnerability",
+        "software"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "github-public-events",
+      "name": "GitHub Public Events",
+      "url": "https://api.github.com/events",
+      "kind": "json_api",
+      "source_category": "software",
+      "source_family": "software",
+      "data_role": "event",
+      "access_mode": "api",
+      "description": "Public software-development activity and repository events.",
+      "tags": [
+        "software",
+        "repositories",
+        "development",
+        "open source"
+      ],
+      "discovery_queries": [
+        "software",
+        "repositories",
+        "development",
+        "open source"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "osm-overpass",
+      "name": "OpenStreetMap Overpass API",
+      "url": "https://overpass-api.de/api/interpreter",
+      "kind": "json_api",
+      "source_category": "geospatial",
+      "source_family": "geospatial",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Open geographic features queried from OpenStreetMap.",
+      "tags": [
+        "maps",
+        "geospatial",
+        "roads",
+        "places"
+      ],
+      "discovery_queries": [
+        "maps",
+        "geospatial",
+        "roads",
+        "places"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "wikidata-query",
+      "name": "Wikidata Query Service",
+      "url": "https://query.wikidata.org/sparql",
+      "kind": "json_api",
+      "source_category": "knowledge",
+      "source_family": "knowledge",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Open structured knowledge graph queries.",
+      "tags": [
+        "knowledge",
+        "entities",
+        "places",
+        "organisations"
+      ],
+      "discovery_queries": [
+        "knowledge",
+        "entities",
+        "places",
+        "organisations"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "global-health-observatory",
+      "name": "WHO Global Health Observatory",
+      "url": "https://ghoapi.azureedge.net/api/Indicator",
+      "kind": "json_api",
+      "source_category": "public-health",
+      "source_family": "public-health",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "WHO public health indicators and country statistics.",
+      "tags": [
+        "health",
+        "statistics",
+        "countries",
+        "disease"
+      ],
+      "discovery_queries": [
+        "health",
+        "statistics",
+        "countries",
+        "disease"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "un-data-api",
+      "name": "UN Data API",
+      "url": "https://data.un.org/Handlers/DownloadHandler.ashx?DataFilter=*&DataMartId=POP&Format=csv",
+      "kind": "json_api",
+      "source_category": "government",
+      "source_family": "government",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Public United Nations demographic data.",
+      "tags": [
+        "united nations",
+        "population",
+        "statistics",
+        "countries"
+      ],
+      "discovery_queries": [
+        "united nations",
+        "population",
+        "statistics",
+        "countries"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "copernicus-atmosphere",
+      "name": "Copernicus Atmosphere Monitoring",
+      "url": "https://atmosphere.copernicus.eu/",
+      "kind": "webpage",
+      "source_category": "environment",
+      "source_family": "environment",
+      "data_role": "observation",
+      "access_mode": "webpage",
+      "description": "European atmospheric composition and monitoring information.",
+      "tags": [
+        "environment",
+        "air quality",
+        "climate",
+        "satellite"
+      ],
+      "discovery_queries": [
+        "environment",
+        "air quality",
+        "climate",
+        "satellite"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "global-volcanism-program",
+      "name": "Smithsonian Global Volcanism Program",
+      "url": "https://volcano.si.edu/news/Weekly Volcanic Activity Report.cfm",
+      "kind": "webpage",
+      "source_category": "disaster",
+      "source_family": "disaster",
+      "data_role": "observation",
+      "access_mode": "webpage",
+      "description": "Global volcano activity reports and historical records.",
+      "tags": [
+        "volcano",
+        "hazard",
+        "geology",
+        "disaster"
+      ],
+      "discovery_queries": [
+        "volcano",
+        "hazard",
+        "geology",
+        "disaster"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "reliefweb-disasters-api",
+      "name": "ReliefWeb Disasters API",
+      "url": "https://api.reliefweb.int/v1/disasters",
+      "kind": "json_api",
+      "source_category": "humanitarian",
+      "source_family": "humanitarian",
+      "data_role": "event",
+      "access_mode": "api",
+      "description": "Structured humanitarian disaster records.",
+      "tags": [
+        "disasters",
+        "humanitarian",
+        "relief",
+        "events"
+      ],
+      "discovery_queries": [
+        "disasters",
+        "humanitarian",
+        "relief",
+        "events"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "gdacs-api",
+      "name": "GDACS Disaster API",
+      "url": "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH",
+      "kind": "json_api",
+      "source_category": "disaster",
+      "source_family": "disaster",
+      "data_role": "event",
+      "access_mode": "api",
+      "description": "Structured global disaster event data.",
+      "tags": [
+        "disasters",
+        "earthquake",
+        "flood",
+        "cyclone"
+      ],
+      "discovery_queries": [
+        "disasters",
+        "earthquake",
+        "flood",
+        "cyclone"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "eurostat-data",
+      "name": "Eurostat Data Browser API",
+      "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data",
+      "kind": "json_api",
+      "source_category": "economic",
+      "source_family": "economic",
+      "data_role": "dataset",
+      "access_mode": "api",
+      "description": "Public European statistics and indicators.",
+      "tags": [
+        "europe",
+        "statistics",
+        "economy",
+        "data"
+      ],
+      "discovery_queries": [
+        "europe",
+        "statistics",
+        "economy",
+        "data"
+      ]
+    },
+    {
+      "modality": "structured",
+      "publisher_country": "International",
+      "coverage_countries": [
+        "global"
+      ],
+      "coverage_regions": [
+        "world"
+      ],
+      "languages": [
+        "en"
+      ],
+      "public_access": true,
+      "requires_api_key": false,
+      "primary_source": true,
+      "default_enabled": false,
+      "id": "our-world-in-data",
+      "name": "Our World in Data",
+      "url": "https://ourworldindata.org/",
+      "kind": "webpage",
+      "source_category": "science",
+      "source_family": "science",
+      "data_role": "dataset",
+      "access_mode": "webpage",
+      "description": "Open research datasets and visualisations across global issues.",
+      "tags": [
+        "science",
+        "data",
+        "health",
+        "climate",
+        "economy"
+      ],
+      "discovery_queries": [
+        "science",
+        "data",
+        "health",
+        "climate",
+        "economy"
+      ]
     }
   ]
 }
