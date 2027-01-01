@@ -235,3 +235,19 @@ def test_source_metadata_and_voice_add_source() -> None:
         )
         assert added.status_code == 200
         assert added.json()["command"] == "add_source"
+
+
+def test_google_news_rss_source_is_keyless_and_localised() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Regional monitoring"}).json()
+        response = client.post(
+            f"/api/workspaces/{workspace['id']}/sources/google-news",
+            json={"query": "flood response", "language": "fr", "country": "FR", "refresh_interval_minutes": 30},
+        )
+        assert response.status_code == 201
+        source = response.json()
+        assert source["kind"] == "google_news"
+        assert "q=flood+response" in source["url"]
+        assert "hl=fr" in source["url"]
+        assert "gl=FR" in source["url"]
+        assert source["refresh_interval_minutes"] == 30
