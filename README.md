@@ -533,6 +533,27 @@ Integrations remain optional and must not create platform lock-in.
 
 ---
 
+
+### Deterministic research and voice mode
+
+Synoptic's research path is evidence-first and deterministic by default. It should use rule-based matching, finite-state workflows, exact search, structured extraction, source lineage, claims, evidence fragments, timelines, contradictions, and transparent aggregation before any AI is invoked.
+
+A small local model may optionally investigate a bounded evidence packet and produce a cited synthesis. It must never replace the original evidence, invent sources, discard contradictions, or make Synoptic unusable when disabled.
+
+Users should also be able to use Synoptic by voice:
+
+- push-to-talk commands;
+- spoken research questions;
+- optional hands-free mode;
+- browser/system speech recognition;
+- optional local whisper.cpp transcription;
+- optional remote speech providers;
+- visible transcripts and citations;
+- optional text-to-speech;
+- explicit confirmation for destructive or external actions.
+
+Voice input must use the same deterministic command layer as typed input. The voice feature is an interface to Synoptic's research and evidence system, not a separate AI assistant.
+
 ## Roadmap
 
 ### Phase 1 — Repository and backend foundation
