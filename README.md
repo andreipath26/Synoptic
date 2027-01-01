@@ -776,3 +776,5 @@ The goal is a durable, inspectable, free-first information system—not a demo f
 - [OSINT_CAPABILITIES.md](OSINT_CAPABILITIES.md) — public-source collection, entity research, infrastructure OSINT, geospatial and media analysis, verification, timelines, and OSINT case management.
 
 - [NON_CENSORSHIP_AND_USER_CONTROL.md](NON_CENSORSHIP_AND_USER_CONTROL.md) — unrestricted user-defined research scope, transparent ranking, source availability, and user-controlled filtering.
+
+- [PROFILE_ROADMAP.md](PROFILE_ROADMAP.md) — the complete operational profile library, profile combinations, and staged rollout roadmap.
