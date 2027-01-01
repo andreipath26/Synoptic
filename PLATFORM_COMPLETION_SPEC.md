@@ -724,3 +724,25 @@ The inference-free forecasting path must support explainable historical and live
 Every forecast must define a precise question, scope, outcome, horizon, baseline, evidence snapshot, assumptions, counterevidence, method, probability, uncertainty, resolution criteria, and later outcome. Forecasts must be versioned and calibrated with backtesting, Brier scores, reliability diagrams, and performance by domain, geography, horizon, and methodology.
 
 Model-assisted forecasting is optional and must be bounded, validated, provenance-linked, and visibly distinct from deterministic forecasting. Synoptic must never present forecasts as certainties or operational guarantees.
+
+
+## 25. Complete capability and operational scope
+
+Synoptic is a general-purpose, local-first, free-first information, research, incident, field, idea, and forecasting platform. Its five shared workflow modes are Follow, Research, Incident, Field, and Idea.
+
+Completion now also requires:
+
+- multimodal and repository source coverage;
+- exact evidence locators and full provenance;
+- source-family independence and verification;
+- event/entity/location/timeline modelling;
+- humanitarian and disaster coordination;
+- offline field workflows and queued synchronization;
+- secure tip-line isolation;
+- MISP/OpenCTI interoperability where appropriate;
+- route-aware geospatial analysis;
+- deterministic alerts and forecast calibration;
+- REST, MCP, CLI, voice, and deployment parity;
+- honest free-first and model-disabled operation.
+
+The platform must remain public-interest research and coordination software, not a tactical targeting system, intrusion framework, covert surveillance system, or safety guarantee. The full scope and revised implementation order are maintained in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
