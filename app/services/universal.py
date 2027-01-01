@@ -119,4 +119,3 @@ def fetch_universal(url: str, kind: str = "auto", timeout: float = 30.0) -> tupl
         clean = _text(re.sub(r"<[^>]+>", " ", text))
         items = [_item(title.group(1) if title else str(response.url), str(response.url), clean)]
     return items, text
-

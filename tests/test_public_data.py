@@ -24,5 +24,3 @@ def test_json_connector_accepts_common_api_envelopes() -> None:
             request_get=lambda *args, _payload=payload, **kwargs: Response(_payload),
         )
         assert len(result.items) == 1
-
-

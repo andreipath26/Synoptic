@@ -274,11 +274,11 @@ class SourceCatalog:
                 "tags": _tokens(" ".join(source.tags)),
                 "discovery_queries": _tokens(" ".join(source.discovery_queries)),
                 "category": _tokens(source.source_category),
-                "source_family": _tokens(source.source_family),
-                "data_role": _tokens(source.data_role),
                 "countries": _tokens(" ".join(source.coverage_countries)),
                 "regions": _tokens(" ".join(source.coverage_regions)),
                 "languages": _tokens(" ".join(source.languages)),
+                "source_family": _tokens(source.source_family),
+                "data_role": _tokens(source.data_role),
             }
             matched_fields: list[str] = []
             reasons: list[str] = []

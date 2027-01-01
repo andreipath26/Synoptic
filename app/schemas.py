@@ -146,6 +146,31 @@ class AnnotationCreate(BaseModel):
     target_id: int
 
 
+class WorkflowCreate(BaseModel):
+    name: str | None = Field(default=None, max_length=160)
+    title: str | None = Field(default=None, max_length=160)
+    description: str = Field(default="", max_length=20_000)
+    status: str | None = Field(default=None, max_length=40)
+    scope: str = Field(default="", max_length=5_000)
+    started_at: str | None = None
+    ended_at: str | None = None
+    current_assessment: str = Field(default="", max_length=20_000)
+    config: dict = Field(default_factory=dict)
+
+
+class WorkflowLinkCreate(BaseModel):
+    target_type: str = Field(max_length=40)
+    target_id: int
+    relation: str = Field(default="related", max_length=80)
+    note: str = Field(default="", max_length=5_000)
+
+
+class WorkflowTaskCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    description: str = Field(default="", max_length=10_000)
+    due_at: str | None = None
+
+
 class ResearchQuestionCreate(BaseModel):
     question: str = Field(min_length=3, max_length=2_000)
 

@@ -31,6 +31,9 @@ from app.schemas import (
     ResearchQuestionCreate,
     ClaimCreate,
     AnnotationCreate,
+    WorkflowCreate,
+    WorkflowLinkCreate,
+    WorkflowTaskCreate,
 )
 from app.services.commands import help_text, interpret
 from app.services.connectors import collect_source
@@ -44,6 +47,8 @@ from app.services.clustering import cluster_items, suggest_incidents
 from app.services.entities import extract_entities, relationships_for_item
 from app.services.matching import match_topics, normalise_topics
 from app.services.claims import create_claim as service_create_claim, get_claim as service_get_claim, link_claim_evidence, claim_evidence as service_claim_evidence, list_claims as service_list_claims, add_annotation as service_add_annotation, list_annotations as service_list_annotations, create_evidence_location as service_create_evidence_location, get_evidence_location as service_get_evidence_location
+from app.services.workflows import create_workflow, list_workflows, get_workflow, link_workflow, add_task
+from app.services.geospatial import extract_locations, haversine_km, normalize_location
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
 from app.services.local_files import MAX_FILE_BYTES, ingest_local_file
@@ -821,7 +826,16 @@ def search_items(
     source_id: int | None = None,
     after: str | None = None,
     before: str | None = None,
+    modality: str | None = None,
+    observation_type: str | None = None,
+    has_evidence: bool | None = None,
+    confidence_min: float | None = Query(default=None, ge=0, le=1),
+    entity_id: int | None = None,
 ) -> list[Item]:
+    # ``search_items`` is reused by command and research routes as a normal
+    # Python function, where FastAPI defaults remain Query objects.
+    if not isinstance(confidence_min, (int, float)):
+        confidence_min = None
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
         raise HTTPException(404, "Workspace not found")
     terms = [term for term in re.findall(r"[^\s]+", q) if term]
@@ -843,6 +857,22 @@ def search_items(
     if before:
         filters.append("COALESCE(i.published_at, i.collected_at) <= ?")
         params.append(before)
+    if modality:
+        filters.append("EXISTS (SELECT 1 FROM sources s WHERE s.id = i.source_id AND s.modality = ?)")
+        params.append(modality)
+    if observation_type:
+        filters.append("i.observation_type = ?")
+        params.append(observation_type)
+    if has_evidence is True:
+        filters.append("EXISTS (SELECT 1 FROM evidence_fragments ef WHERE ef.item_id = i.id)")
+    elif has_evidence is False:
+        filters.append("NOT EXISTS (SELECT 1 FROM evidence_fragments ef WHERE ef.item_id = i.id)")
+    if confidence_min is not None:
+        filters.append("EXISTS (SELECT 1 FROM evidence_fragments ef WHERE ef.item_id = i.id AND ef.confidence >= ?)")
+        params.append(confidence_min)
+    if entity_id is not None:
+        filters.append("EXISTS (SELECT 1 FROM item_entities ie WHERE ie.item_id = i.id AND ie.entity_id = ?)")
+        params.append(entity_id)
     params.append(limit)
     try:
         result_rows = rows(
@@ -855,6 +885,36 @@ def search_items(
             (workspace_id, f"%{q}%", f"%{q}%", limit),
         )
     return [_item(row) for row in result_rows]
+
+
+@app.get("/api/workspaces/{workspace_id}/analysis/time-series")
+def time_series(workspace_id: int, bucket: str = Query("day", pattern="^(hour|day|week|month)$"), limit: int = Query(366, ge=1, le=2_000)) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    formats = {"hour": "%Y-%m-%dT%H", "day": "%Y-%m-%d", "week": "%Y-W%W", "month": "%Y-%m"}
+    date_format = formats[bucket]
+    return [dict(row) for row in rows(
+        f"""SELECT strftime('{date_format}', COALESCE(published_at, collected_at)) AS bucket,
+                   COUNT(*) AS observations, COUNT(DISTINCT source_id) AS sources,
+                   COUNT(DISTINCT country) AS countries
+            FROM items WHERE workspace_id = ? GROUP BY bucket
+            ORDER BY bucket DESC LIMIT ?""", (workspace_id, limit)
+    )]
+
+
+@app.get("/api/workspaces/{workspace_id}/analysis/source-comparison")
+def source_comparison(workspace_id: int) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    return [dict(row) for row in rows(
+        """SELECT s.id AS source_id, s.name, s.modality, s.source_family,
+                  s.publisher_country, COUNT(i.id) AS observations,
+                  COUNT(DISTINCT i.country) AS countries,
+                  MAX(COALESCE(i.published_at, i.collected_at)) AS latest_observation,
+                  SUM(CASE WHEN EXISTS (SELECT 1 FROM evidence_fragments ef WHERE ef.item_id = i.id) THEN 1 ELSE 0 END) AS evidenced_observations
+           FROM sources s LEFT JOIN items i ON i.source_id = s.id
+           WHERE s.workspace_id = ? GROUP BY s.id ORDER BY observations DESC, s.name""", (workspace_id,)
+    )]
 
 
 @app.get("/api/workspaces/{workspace_id}/coverage")
@@ -989,6 +1049,95 @@ def workspace_graph(workspace_id: int) -> dict:
     return {"entities": entities, "relationships": relationships}
 
 
+WORKFLOW_TYPES = {"follow", "research", "incident", "field", "idea"}
+
+
+def _workflow_or_400(operation, *args):
+    try:
+        with connect() as db:
+            return operation(db, *args)
+    except ValueError as exc:
+        message = str(exc)
+        raise HTTPException(404 if "not found" in message else 400, message) from exc
+
+
+# These explicit routes must be registered before the generic workflow routes
+# below.  Otherwise FastAPI treats a literal segment such as ``commands`` or
+# ``sources.opml`` as a workflow type and never reaches the real endpoint.
+@app.get("/api/workspaces/{workspace_id}/research/packet")
+def research_packet_route(workspace_id: int, q: str = Query(min_length=1, max_length=500), limit: int = Query(10, ge=1, le=25)) -> dict:
+    return research_packet(workspace_id, q, limit)
+
+
+@app.post("/api/workspaces/{workspace_id}/commands")
+def execute_command_route(workspace_id: int, payload: CommandRequest) -> dict:
+    return execute_command(workspace_id, payload)
+
+
+@app.get("/api/workspaces/{workspace_id}/export")
+def export_workspace_route(workspace_id: int) -> JSONResponse:
+    return export_workspace(workspace_id)
+
+
+@app.get("/api/workspaces/{workspace_id}/sources.opml")
+def export_opml_route(workspace_id: int) -> Response:
+    return export_opml(workspace_id)
+
+
+@app.post("/api/workspaces/{workspace_id}/{workflow_type}", status_code=201)
+def create_workflow_api(workspace_id: int, workflow_type: str, payload: WorkflowCreate) -> dict:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    data = payload.model_dump(exclude_none=True)
+    data.update(data.pop("config", {}))
+    return _workflow_or_400(create_workflow, workspace_id, workflow_type, data)
+
+
+@app.get("/api/workspaces/{workspace_id}/{workflow_type}")
+def list_workflow_api(workspace_id: int, workflow_type: str) -> list[dict]:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    return _workflow_or_400(list_workflows, workspace_id, workflow_type)
+
+
+@app.get("/api/workspaces/{workspace_id}/{workflow_type}/{workflow_id}")
+def get_workflow_api(workspace_id: int, workflow_type: str, workflow_id: int) -> dict:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    result = _workflow_or_400(get_workflow, workflow_type, workflow_id)
+    if result.get("workspace_id") != workspace_id: raise HTTPException(404, "Workflow not found")
+    return result
+
+
+@app.post("/api/workspaces/{workspace_id}/{workflow_type}/{workflow_id}/links", status_code=201)
+def link_workflow_api(workspace_id: int, workflow_type: str, workflow_id: int, payload: WorkflowLinkCreate) -> dict:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    return _workflow_or_400(link_workflow, workspace_id, workflow_type, workflow_id, payload.target_type, payload.target_id, payload.relation, payload.note)
+
+
+@app.post("/api/workspaces/{workspace_id}/{workflow_type}/{workflow_id}/tasks", status_code=201)
+def task_workflow_api(workspace_id: int, workflow_type: str, workflow_id: int, payload: WorkflowTaskCreate) -> dict:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    return _workflow_or_400(add_task, workspace_id, workflow_type, workflow_id, payload.title, payload.description, payload.due_at)
+
+
+@app.get("/api/geospatial/extract")
+def geospatial_extract(text: str = Query(min_length=1, max_length=20_000), source: str = "text") -> list[dict]:
+    return [location.to_dict() for location in extract_locations(text, source=source)]
+
+
+@app.post("/api/geospatial/normalize")
+def geospatial_normalize(payload: dict) -> dict:
+    try:
+        normalized = dict(payload)
+        normalized.setdefault("source", "record")
+        return normalize_location(normalized)
+    except ValueError as exc: raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/geospatial/distance")
+def geospatial_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> dict:
+    try: return {"kilometers": round(haversine_km((lat1, lon1), (lat2, lon2)), 3)}
+    except ValueError as exc: raise HTTPException(400, str(exc)) from exc
+
+
 @app.post("/api/workspaces/{workspace_id}/research/questions", status_code=201)
 def create_question(workspace_id: int, payload: ResearchQuestionCreate) -> dict:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
@@ -1006,7 +1155,11 @@ def research_packet(
     q: str = Query(min_length=1, max_length=500),
     limit: int = Query(10, ge=1, le=25),
 ) -> dict:
-    results = search_items(workspace_id, q=q, limit=limit)
+    # This route is also called by the command/test layer as a normal Python
+    # function.  FastAPI's Query sentinel is only resolved during HTTP
+    # dispatch, so normalize the default before passing it to search_items.
+    limit_value = limit if isinstance(limit, int) else 10
+    results = search_items(workspace_id, q=q, limit=limit_value)
     item_ids = [item.id for item in results]
     evidence: list[dict] = []
     if item_ids:

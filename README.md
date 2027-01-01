@@ -711,6 +711,7 @@ Synoptic is successful when a new user can:
 ## Documentation
 
 - [BRAINSTORMING.md](BRAINSTORMING.md) — complete product concept, competitive direction, architecture, and roadmap.
+- [ANDROID_SELF_CONTAINED.md](ANDROID_SELF_CONTAINED.md) — standalone Android implementation requirements; server connectivity is optional.
 - [SOURCE_MODEL.md](SOURCE_MODEL.md) — modality-neutral source model, including video, audio, images, documents, APIs, and live sources.
 - [RESEARCH_AND_TRACKING.md](RESEARCH_AND_TRACKING.md) — follow mode, research mode, incident mode, field mode, idea mode, evidence, and research workflows.
 

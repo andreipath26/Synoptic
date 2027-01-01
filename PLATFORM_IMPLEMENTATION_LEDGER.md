@@ -31,10 +31,10 @@ the application or API and has test or repeatable implementation evidence.
 | Live source directories | Implemented | Registry search and source-directory APIs expose public directory records for inspection/addition. |
 | Source health and ingestion runs | Implemented | Health, retries, scheduler state, failure history, raw observations, and run summaries are exposed. |
 | Common source contract | Partial | Identity, modality, access, licensing, raw payload, items, provenance, and health exist; complete deletion/update semantics and plugin SDK do not. |
-| Evidence-linked items | Implemented | URLs, hashes, raw observations, provenance, evidence fields, exact location records, claims, annotations, and API routes are tested; automatic parser-to-evidence creation remains a follow-up. |
-| Search | Partial | SQLite FTS and deterministic source/language/country/date filtering exist; universal modality, Boolean, semantic, location, evidence, and confidence search do not. |
-| Deterministic analysis | Implemented | Clustering, explainable incident suggestions, entity extraction, aliases, normalized relationships, timeline rows, graph API, rebuild/list APIs, and tests exist. |
-| Research packet | Partial | Research questions, search-backed packets, evidence, claims, annotations, support/contradiction links, verification status, and exact locations exist; reports and full project workflow remain. |
+| Evidence-linked items | Implemented | URLs, hashes, raw observations, provenance, evidence fields, parser-created exact locations, claims, annotations, and API routes are present and tested; modality-specific locator coverage remains incomplete. |
+| Search | Partial | SQLite FTS now supports source/language/country/date plus modality, observation type, evidence presence, evidence confidence, and entity filters; semantic, location, multilingual, and Boolean query workflows remain. |
+| Deterministic analysis | Partial | Clustering, explainable incident suggestions, entity extraction, timeline rows, graph API, rebuild/list APIs, and tests are wired. Stable alias/entity normalization is tested as a service but is not the path used by the rebuild endpoint; reviewed incidents and richer graph history remain. |
+| Research packet | Partial | Research questions, persisted research-project records, search-backed packets, evidence, claims, annotations, support/contradiction links, verification status, exact locations, links, and tasks exist; hypothesis, review, report, and automation workflows remain. |
 | Dashboard modes | Partial | Command Center, Research Desk, Modular World View, source management, file import, and API-backed views exist; documented mode workflows are incomplete. |
 
 ## Universal source and ingestion system
@@ -64,18 +64,18 @@ the application or API and has test or repeatable implementation evidence.
 
 | Capability | Status | Boundary |
 |---|---|---|
-| Follow configurations | Planned | Topics and refresh schedules exist, but reusable follow definitions with entities, locations, rules, alerts, and retention do not. |
-| Research projects | Partial | Questions and packets exist; projects, annotations, claims, hypotheses, tasks, and reports do not. |
-| Incident lifecycle | Planned | Items/clusters exist; incident state, chronology, corroboration, contradiction, and archive lifecycle do not. |
-| Field mode | Planned | No distinct low-bandwidth/emergency workflow. |
-| Idea mode | Planned | No concept/argument/proposal/terminology workflow. |
+| Follow configurations | Partial | Persisted follow records, status, scope, config, links, tasks, workspace source refresh, and a command parser exist; entity/location rules, alert policy, retention, and automatic follow execution do not. |
+| Research projects | Partial | Persisted research-project records, status, config, links, tasks, research questions, packets, claims, annotations, and evidence exist; hypotheses, report drafts, review workflow, and project automation do not. |
+| Incident lifecycle | Partial | Persisted incidents with open/monitoring/resolved/archived status, assessment, dates, links, tasks, clusters, and reviewable suggestions exist; chronology review, incident-specific corroboration/contradiction, and automatic state transitions do not. |
+| Field mode | Partial | Persisted field-track records with status, config, links, and tasks exist; no distinct low-bandwidth/emergency data layer, offline workflow, field reports, service layers, or route status exists. |
+| Idea mode | Partial | Persisted idea-track records with status, config, links, and tasks exist; no concept/argument/proposal/terminology model or idea-specific workflow exists. |
 | Shared evidence across modes | Partial | Shared workspace items/raw observations/provenance provide a base; cross-mode workflows do not. |
 
 ## Evidence, verification, and knowledge graph
 
 | Capability | Status | Boundary |
 |---|---|---|
-| Exact evidence locations | Partial | URL, file, page, paragraph, JSON path, CSV row, and media timestamp metadata are generated; automatic evidence-fragment persistence and slide/sheet/API/image-region locators are incomplete. |
+| Exact evidence locations | Partial | Parser locators are persisted into evidence fragments and evidence_locations for current text/HTML/CSV/JSON/document/media paths. Slide, spreadsheet, API-record, image-region, and complete PDF locator coverage remain incomplete. |
 | Source text/extraction/inference/model/user-note labels | Partial | Raw observations, transformations, provenance, and model-input policy exist; the full typed distinction does not. |
 | Claims and claim/evidence links | Implemented | Claims service, persistence, REST creation/listing, evidence links, and tests. |
 | Corroboration and contradiction | Implemented | Explicit support, contradiction, neutral stance, mixed-evidence status, rationale, and API-linked evidence. |
@@ -89,11 +89,11 @@ the application or API and has test or repeatable implementation evidence.
 | Capability | Status | Boundary |
 |---|---|---|
 | Universal search | Partial | FTS indexes normalised items, including imported documents/media; modality-complete indexing does not. |
-| Advanced filters | Partial | Basic text/date/source/language/country filters exist; Boolean, phrase, entity, semantic, location, evidence, modality, and confidence filters do not. |
+| Advanced filters | Partial | Text/date/source/language/country, modality, observation type, evidence presence/confidence, and entity filters exist; Boolean/phrase semantics, semantic search, and location filters do not. |
 | Multilingual handling | Planned | Language metadata can be carried; detection, translation, aliases, and translation provenance do not exist. |
-| Timelines/time series/change points | Partial | Basic timeline API exists; activity, spikes, comparisons, snapshots, and change points do not. |
-| Source/perspective comparison | Planned | Source metadata/coverage metrics exist; framing, omissions, comparison, and diversity controls do not. |
-| Geospatial primitives | Partial | Country/coverage/geographic-scope fields and directory discovery exist; geocoding, maps, geofences, affected areas, and route observations do not. |
+| Timelines/time series/change points | Partial | Timeline rows and deterministic hour/day/week/month summaries exist; event chronology review, spikes, comparisons, snapshots, and change points do not. |
+| Source/perspective comparison | Partial | Source comparison summarizes observations, countries, freshness, modality, and evidenced records; framing, omissions, and diversity controls do not. |
+| Geospatial primitives | Partial | Conservative explicit-coordinate extraction, WGS84 validation, country/region normalization, provenance, distance, radius, and geofence helpers are tested and exposed through `/api/geospatial/extract`, `/normalize`, and `/distance`. Coordinates are not yet persisted as common item fields; geocoding, maps, affected areas, and route observations remain. |
 | Cited reports/exports/briefings | Planned | No complete report/export/publishing pipeline. |
 
 ## Field, emergency, resilience, OSINT, profiles, and secure submissions

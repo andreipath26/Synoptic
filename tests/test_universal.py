@@ -29,4 +29,3 @@ def test_universal_ingestion_supports_json_csv_xml_cap_and_sitemap(monkeypatch):
         monkeypatch.setattr("app.services.universal.httpx.get", lambda *args, _body=body, _type=content_type, **kwargs: Response(_body, _type))
         items, _ = fetch_universal("https://example.test/source", kind)
         assert items
-
