@@ -44,6 +44,7 @@ def init_db() -> None:
                 etag TEXT,
                 last_modified TEXT,
                 next_attempt_at TEXT,
+                refresh_interval_minutes INTEGER NOT NULL DEFAULT 60,
                 publisher_country TEXT,
                 coverage_countries TEXT NOT NULL DEFAULT '',
                 languages TEXT NOT NULL DEFAULT '',
@@ -114,6 +115,7 @@ def init_db() -> None:
         _ensure_column(db, "sources", "etag", "TEXT")
         _ensure_column(db, "sources", "last_modified", "TEXT")
         _ensure_column(db, "sources", "next_attempt_at", "TEXT")
+        _ensure_column(db, "sources", "refresh_interval_minutes", "INTEGER NOT NULL DEFAULT 60")
         _ensure_column(db, "sources", "publisher_country", "TEXT")
         _ensure_column(db, "sources", "coverage_countries", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(db, "sources", "languages", "TEXT NOT NULL DEFAULT ''")
