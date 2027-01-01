@@ -102,3 +102,66 @@ def test_feed_fetch_uses_conditional_headers_and_handles_not_modified() -> None:
     headers = request.call_args.kwargs["headers"]
     assert headers["If-None-Match"] == '"old"'
     assert headers["If-Modified-Since"] == "yesterday"
+
+
+def test_search_evidence_research_packet_and_command_api() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Research"}).json()
+        workspace_id = workspace["id"]
+        source = client.post(
+            f"/api/workspaces/{workspace_id}/sources",
+            json={"name": "Example", "url": "https://example.com/feed.xml"},
+        ).json()
+        from app.db import execute
+        item_id = execute(
+            "INSERT INTO items(workspace_id, source_id, title, url, summary, content_hash) VALUES (?, ?, ?, ?, ?, ?)",
+            (workspace_id, source["id"], "Flood warning in Bangladesh", "https://example.com/item", "Official flood warning", "hash-search"),
+        )
+        execute(
+            "INSERT INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (item_id, "Flood warning in Bangladesh", "Official flood warning", "flood", "en", "BD", "South Asia"),
+        )
+        search = client.get(f"/api/workspaces/{workspace_id}/search", params={"q": "flood"})
+        assert search.status_code == 200
+        assert search.json()[0]["country"] is None
+        evidence = client.post(
+            f"/api/workspaces/{workspace_id}/evidence",
+            json={"item_id": item_id, "quote": "Official flood warning", "locator": "paragraph 1"},
+        )
+        assert evidence.status_code == 201
+        packet = client.get(f"/api/workspaces/{workspace_id}/research/packet", params={"q": "flood"})
+        assert packet.status_code == 200
+        assert packet.json()["model_input_policy"].startswith("Only")
+        command = client.post(f"/api/workspaces/{workspace_id}/commands", json={"text": "search for flood"})
+        assert command.status_code == 200
+        assert command.json()["command"] == "search"
+
+
+def test_source_metadata_and_voice_add_source() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Global", "topics": []}).json()
+        source = client.post(
+            f"/api/workspaces/{workspace['id']}/sources",
+            json={
+                "name": "International Desk",
+                "url": "https://example.org/feed.xml",
+                "publisher_country": "KE",
+                "coverage_countries": ["KE", "UG", "TZ"],
+                "languages": ["sw", "en"],
+                "source_category": "local_media",
+                "primary_source": True,
+            },
+        )
+        assert source.status_code == 201
+        body = source.json()
+        assert body["publisher_country"] == "KE"
+        assert body["coverage_countries"] == ["KE", "UG", "TZ"]
+        assert body["languages"] == ["sw", "en"]
+        assert body["primary_source"] is True
+
+        added = client.post(
+            f"/api/workspaces/{workspace['id']}/commands",
+            json={"text": "add source https://example.net/updates.xml"},
+        )
+        assert added.status_code == 200
+        assert added.json()["command"] == "add_source"
