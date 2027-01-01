@@ -95,6 +95,27 @@ def test_source_catalog_and_transparent_source_discovery_api() -> None:
         )
 
 
+def test_live_source_directory_is_exposed_without_credentials(monkeypatch) -> None:
+    from app.services.source_directory import search_directories
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"results": [{"name": "Example public portal", "url": "https://example.test/data", "country": "Testland"}]}
+
+    monkeypatch.setattr("app.services.source_directory.httpx.get", lambda *args, **kwargs: Response())
+    result = search_directories("water", families=["government"], registries=["data-gov-datasets"], limit=5)
+    assert result["candidates"][0]["source_family"] == "government"
+    assert result["candidates"][0]["public_access"] is True
+    assert result["directory_metadata"]["directory_count"] >= 5
+
+    with TestClient(app) as client:
+        response = client.get("/api/source-directory", params={"family": "government", "limit": 5})
+    assert response.status_code == 200
+
+
 def test_retry_policy_retries_transient_connector_failure() -> None:
     from app.services.reliability import RetryPolicy, run_with_retries
     attempts = []
@@ -443,5 +464,6 @@ def test_google_news_rss_source_is_keyless_and_localised() -> None:
         assert "hl=fr" in source["url"]
         assert "gl=FR" in source["url"]
         assert source["refresh_interval_minutes"] == 30
+
 
 
