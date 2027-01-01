@@ -746,3 +746,9 @@ Completion now also requires:
 - honest free-first and model-disabled operation.
 
 The platform must remain public-interest research and coordination software, not a tactical targeting system, intrusion framework, covert surveillance system, or safety guarantee. The full scope and revised implementation order are maintained in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.
