@@ -1413,3 +1413,17 @@ Do not make Cesium, Redis, Postgres, OpenSearch, cloud speech, a GPU, an LLM, AC
 8. Add optional forecast records with publication-time probability, horizon, methodology, source packet, outcome definition, resolution time, and Brier score; never mix forecasts with observed facts.
 9. Add voice-session records and deterministic command execution.
 10. Add security, privacy, licensing, resource, and negative-path tests for every connector and surface.
+
+
+## AlternativeTo God’s Eye View alternatives: integrated findings
+
+The complete audit of the six alternatives listed on the God’s Eye View AlternativeTo page is now part of the Synoptic roadmap:
+
+- World Monitor: multi-domain source architecture, caching, APIs, MCP, alerts, and self-hosting;
+- World Wide View: plugin manifests, permissions, typed event bus, and live geospatial streams;
+- World Monitor GDELT: GDELT/media-signal aggregation, treated as technically ambiguous and not canonical World Monitor;
+- War Monitor: event verification, source families, conflict threads, reconciliation, and alert thresholds;
+- World News Pulse: lightweight GDELT snapshots, filters, rankings, tone, and direct source links;
+- Mappit: durable place-time records, storylines, historical replay, map layers, user artifacts, and read-only MCP.
+
+These findings are translated into deterministic Synoptic requirements: event/evidence records, source independence, verification transitions, historical replay, geospatial provenance, alert lifecycles, permissioned extensions, canonical API surfaces, and an optional isolated forecasting ledger. The detailed roadmap is [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
