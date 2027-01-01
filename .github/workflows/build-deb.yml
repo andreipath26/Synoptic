@@ -30,11 +30,36 @@ jobs:
       - name: Install Python build dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install fastapi "uvicorn[standard]" feedparser httpx socksio python-multipart
+          python -m pip install fastapi "uvicorn[standard]" feedparser httpx socksio python-multipart pytest
 
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Run backend tests
+        env:
+          SYNOPTIC_AUTO_INGEST: "0"
+          SYNOPTIC_SCHEDULER_ENABLED: "0"
+        run: python -m pytest -q
+
+      - name: Smoke-test application API
+        env:
+          SYNOPTIC_AUTO_INGEST: "0"
+          SYNOPTIC_SCHEDULER_ENABLED: "0"
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app
+
+          with TestClient(app) as client:
+              response = client.get("/health")
+              assert response.status_code == 200, response.text
+              assert response.json()["status"] == "ok"
+          PY
 
       - name: Build Debian package
         run: ./packaging/deb/build-deb.sh
@@ -44,6 +69,8 @@ jobs:
           test -s synoptic_0.1.0_all.deb
           dpkg-deb --info synoptic_0.1.0_all.deb
           dpkg-deb --contents synoptic_0.1.0_all.deb >/dev/null
+          dpkg-deb --contents synoptic_0.1.0_all.deb | grep -q "./usr/bin/synoptic"
+          dpkg-deb --contents synoptic_0.1.0_all.deb | grep -q "./usr/lib/synoptic/frontend-dist/"
 
       - name: Upload Debian package
         uses: actions/upload-artifact@v4
