@@ -41,6 +41,14 @@ def test_workspace_and_source_lifecycle() -> None:
         assert items.status_code == 200
         assert items.json() == []
 
+        updated = client.patch(
+            f"/api/workspaces/{workspace_id}",
+            json={"description": "Updated scope", "topics": ["Rust", "security"]},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["description"] == "Updated scope"
+        assert updated.json()["topics"] == ["rust", "security"]
+
 
 def test_default_workspace_and_feed_discovery() -> None:
     with TestClient(app) as client:
