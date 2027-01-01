@@ -72,6 +72,25 @@ jobs:
           grep -q "./usr/bin/synoptic" deb-contents.txt
           grep -q "./usr/lib/synoptic/frontend-dist/" deb-contents.txt
 
+      - name: Smoke-test packaged application
+        env:
+          SYNOPTIC_AUTO_INGEST: "0"
+          SYNOPTIC_SCHEDULER_ENABLED: "0"
+        run: |
+          package_root=$(mktemp -d)
+          trap 'rm -rf "$package_root"' EXIT
+          dpkg-deb --extract synoptic_0.1.0_all.deb "$package_root"
+          PYTHONPATH="$package_root/usr/lib/synoptic/vendor:$package_root/usr/lib/synoptic" \
+            SYNOPTIC_DATABASE="$package_root/synoptic.db" \
+            python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app
+
+          with TestClient(app) as client:
+              assert client.get("/health").status_code == 200
+              assert client.get("/").status_code == 200
+          PY
+
       - name: Upload Debian package
         uses: actions/upload-artifact@v4
         with:
