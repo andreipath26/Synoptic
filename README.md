@@ -878,3 +878,8 @@ See [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md)
 
  
 Forecasting is now a first-class roadmap capability. Synoptic will support transparent forecasts of future incidents, conflicts, disruptions, hazards, and other measurable outcomes using historical and live evidence. The deterministic forecasting path comes first; model-assisted forecasts remain optional, bounded, validated, and clearly separated from observed facts.
+
+
+The Synoptic roadmap now covers the complete five-mode platform: Follow, Research, Incident, Field, and Idea, with shared evidence, provenance, geospatial, alerting, forecasting, offline, humanitarian, secure-submission, API, MCP, CLI, and voice capabilities.
+
+Full details are in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
