@@ -38,7 +38,7 @@ modules = [
     "typing_extensions", "anyio", "idna", "certifi", "httpcore",
     "httpx", "h11", "uvicorn", "click", "dotenv", "websockets", "watchfiles",
     "httptools", "uvloop", "yaml", "feedparser", "socksio",
-    "multipart",
+    "multipart", "feedparser_sgmllib",
 ]
 for name in modules:
     spec = importlib.util.find_spec(name)
