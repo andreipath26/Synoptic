@@ -1,4 +1,5 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
@@ -281,76 +282,40 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
     fetched = 0
     errors: list[str] = []
 
+    # Collection is deliberately concurrent: every selected source is an
+    # independent input, not a failover chain. A failure from one source must
+    # never prevent the other sources from being contacted in this run.
+    checked_at = {source["id"]: _now() for source in source_rows}
     for source in source_rows:
-        checked_at = _now()
-        execute("UPDATE sources SET last_checked_at = ? WHERE id = ?", (checked_at, source["id"]))
-        try:
-            if source["kind"] == "gdelt":
-                source_items = fetch_gdelt_events()
-            elif source["kind"] == "webpage":
-                source_items = [fetch_webpage(source["url"])]
-            else:
-                feed_response = fetch_feed(
-                    source["url"],
-                    etag=source["etag"],
-                    last_modified=source["last_modified"],
-                )
-                source_items = feed_response.items
-                execute(
-                    "UPDATE sources SET etag = ?, last_modified = ? WHERE id = ?",
-                    (feed_response.etag, feed_response.last_modified, source["id"]),
-                )
-            fetched += len(source_items)
+        execute("UPDATE sources SET last_checked_at = ? WHERE id = ?", (checked_at[source["id"]], source["id"]))
 
-            with connect() as db:
-                for item in source_items:
-                    matched = match_topics(
-                        item.title, item.summary, workspace["topics"].split("\n")
-                    )
-                    if not matched and workspace["topics"].strip():
-                        continue
-                    cursor = db.execute(
-                        """
-                        INSERT OR IGNORE INTO items
-                        (workspace_id, source_id, title, url, summary, published_at,
-                         content_hash, matched_topics)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            workspace_id, source["id"], item.title, item.url, item.summary,
-                            item.published_at, item.content_hash, "\n".join(matched),
-                        ),
-                    )
-                    if cursor.rowcount > 0:
-                        inserted += 1
-                        item_id = db.execute(
-                            "SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?",
-                            (workspace_id, item.content_hash),
-                        ).fetchone()[0]
-                        source_languages = [value for value in (source["languages"] or "").split(",") if value]
-                        item_language = source_languages[0] if source_languages else None
-                        item_country = source["publisher_country"]
-                        coverage = [value for value in (source["coverage_countries"] or "").split(",") if value]
-                        item_scope = "international" if len(coverage) > 1 else ("country" if item_country else None)
-                        db.execute(
-                            "UPDATE items SET language = ?, country = ?, geographic_scope = ? WHERE id = ?",
-                            (item_language, item_country, item_scope, item_id),
-                        )
-                        db.execute(
-                            "INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                            (item_id, item.title, item.summary, "\n".join(matched), item_language, item_country, None),
-                        )
+    def collect(source):
+        if source["kind"] == "gdelt":
+            return fetch_gdelt_events(), None, None
+        if source["kind"] == "webpage":
+            return [fetch_webpage(source["url"])], None, None
+        response = fetch_feed(
+            source["url"],
+            etag=source["etag"],
+            last_modified=source["last_modified"],
+        )
+        return response.items, response.etag, response.last_modified
 
-            execute(
-                """
-                UPDATE sources
-                SET last_success_at = ?, last_error = NULL, consecutive_failures = 0,
-                    next_attempt_at = ?
-                WHERE id = ?
-                """,
-                (checked_at, _next_attempt(source), source["id"]),
-            )
-        except Exception as exc:
+    results = {}
+    worker_count = max(1, min(len(source_rows), int(os.getenv("SYNOPTIC_SOURCE_CONCURRENCY", "8"))))
+    with ThreadPoolExecutor(max_workers=worker_count) as pool:
+        pending = {pool.submit(collect, source): source for source in source_rows}
+        for future in as_completed(pending):
+            source = pending[future]
+            try:
+                results[source["id"]] = ("ok", *future.result())
+            except Exception as exc:
+                results[source["id"]] = ("error", exc)
+
+    for source in source_rows:
+        result = results[source["id"]]
+        if result[0] == "error":
+            exc = result[1]
             message = f"{source['name']}: {type(exc).__name__}: {exc}"
             errors.append(message[:500])
             execute(
@@ -362,6 +327,64 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
                 """,
                 (message[:500], _next_attempt(source), source["id"]),
             )
+            continue
+
+        _, source_items, etag, last_modified = result
+        fetched += len(source_items)
+        if etag is not None or last_modified is not None:
+            execute(
+                "UPDATE sources SET etag = ?, last_modified = ? WHERE id = ?",
+                (etag, last_modified, source["id"]),
+            )
+
+        with connect() as db:
+            for item in source_items:
+                matched = match_topics(
+                    item.title, item.summary, workspace["topics"].split("\n")
+                )
+                if not matched and workspace["topics"].strip():
+                    continue
+                cursor = db.execute(
+                    """
+                    INSERT OR IGNORE INTO items
+                    (workspace_id, source_id, title, url, summary, published_at,
+                     content_hash, matched_topics)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        workspace_id, source["id"], item.title, item.url, item.summary,
+                        item.published_at, item.content_hash, "\n".join(matched),
+                    ),
+                )
+                if cursor.rowcount > 0:
+                    inserted += 1
+                    item_id = db.execute(
+                        "SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?",
+                        (workspace_id, item.content_hash),
+                    ).fetchone()[0]
+                    source_languages = [value for value in (source["languages"] or "").split(",") if value]
+                    item_language = source_languages[0] if source_languages else None
+                    item_country = source["publisher_country"]
+                    coverage = [value for value in (source["coverage_countries"] or "").split(",") if value]
+                    item_scope = "international" if len(coverage) > 1 else ("country" if item_country else None)
+                    db.execute(
+                        "UPDATE items SET language = ?, country = ?, geographic_scope = ? WHERE id = ?",
+                        (item_language, item_country, item_scope, item_id),
+                    )
+                    db.execute(
+                        "INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (item_id, item.title, item.summary, "\n".join(matched), item_language, item_country, None),
+                    )
+
+        execute(
+            """
+            UPDATE sources
+            SET last_success_at = ?, last_error = NULL, consecutive_failures = 0,
+                next_attempt_at = ?
+            WHERE id = ?
+            """,
+            (checked_at[source["id"]], _next_attempt(source), source["id"]),
+        )
 
     execute(
         """
