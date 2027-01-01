@@ -9,6 +9,12 @@ class WorkspaceCreate(BaseModel):
     topics: list[str] = Field(default_factory=list)
 
 
+class WorkspaceUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = None
+    topics: list[str] | None = None
+
+
 class Workspace(BaseModel):
     id: int
     name: str
