@@ -38,6 +38,11 @@ def init_db() -> None:
                 etag TEXT,
                 last_modified TEXT,
                 next_attempt_at TEXT,
+                publisher_country TEXT,
+                coverage_countries TEXT NOT NULL DEFAULT '',
+                languages TEXT NOT NULL DEFAULT '',
+                source_category TEXT NOT NULL DEFAULT 'unknown',
+                primary_source INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(workspace_id, url)
             );
 
@@ -52,7 +57,36 @@ def init_db() -> None:
                 content_hash TEXT NOT NULL,
                 matched_topics TEXT NOT NULL DEFAULT '',
                 collected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                language TEXT,
+                script TEXT,
+                country TEXT,
+                region TEXT,
+                geographic_scope TEXT,
+                observation_type TEXT NOT NULL DEFAULT 'text',
                 UNIQUE(workspace_id, content_hash)
+            );
+
+            CREATE TABLE IF NOT EXISTS evidence_fragments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                quote TEXT NOT NULL,
+                locator TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(item_id, quote, locator)
+            );
+
+            CREATE TABLE IF NOT EXISTS research_questions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                question TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE VIRTUAL TABLE IF NOT EXISTS item_search USING fts5(
+                title, summary, matched_topics, language, country, region,
+                content='items', content_rowid='id', tokenize='unicode61'
             );
 
             CREATE TABLE IF NOT EXISTS ingestion_runs (
@@ -74,6 +108,21 @@ def init_db() -> None:
         _ensure_column(db, "sources", "etag", "TEXT")
         _ensure_column(db, "sources", "last_modified", "TEXT")
         _ensure_column(db, "sources", "next_attempt_at", "TEXT")
+        _ensure_column(db, "sources", "publisher_country", "TEXT")
+        _ensure_column(db, "sources", "coverage_countries", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(db, "sources", "languages", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(db, "sources", "source_category", "TEXT NOT NULL DEFAULT 'unknown'")
+        _ensure_column(db, "sources", "primary_source", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(db, "items", "language", "TEXT")
+        _ensure_column(db, "items", "script", "TEXT")
+        _ensure_column(db, "items", "country", "TEXT")
+        _ensure_column(db, "items", "region", "TEXT")
+        _ensure_column(db, "items", "geographic_scope", "TEXT")
+        _ensure_column(db, "items", "observation_type", "TEXT NOT NULL DEFAULT 'text'")
+        db.execute(
+            """INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region)
+               SELECT id, title, summary, matched_topics, language, country, region FROM items"""
+        )
         if db.execute("SELECT 1 FROM workspaces LIMIT 1").fetchone() is None:
             db.execute(
                 "INSERT INTO workspaces(name, description, topics) VALUES (?, ?, ?)",
