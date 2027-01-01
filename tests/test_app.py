@@ -6,6 +6,7 @@ database_file = tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False)
 database_file.close()
 os.environ["SYNOPTIC_DATABASE"] = database_file.name
 os.environ["SYNOPTIC_AUTO_INGEST"] = "0"
+os.environ["SYNOPTIC_SCHEDULER_ENABLED"] = "0"
 
 from fastapi.testclient import TestClient
 import httpx
@@ -37,6 +38,7 @@ def test_workspace_and_source_lifecycle() -> None:
         )
         assert source.status_code == 201
         assert source.json()["kind"] == "rss"
+        assert source.json()["refresh_interval_minutes"] == 60
 
         items = client.get(f"/api/workspaces/{workspace_id}/items")
         assert items.status_code == 200
@@ -144,6 +146,23 @@ def test_gdelt_event_source_ingests_through_the_workspace_pipeline() -> None:
         assert result.status_code == 200
         assert result.json()["inserted"] == 1
         assert client.get(f"/api/workspaces/{workspace['id']}/items").json()[0]["title"].startswith("GDELT event")
+
+
+def test_ingestion_sets_next_attempt_and_due_only_skips_future_sources() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Scheduled"}).json()
+        source = client.post(
+            f"/api/workspaces/{workspace['id']}/sources",
+            json={"name": "Scheduled feed", "url": "https://example.org/scheduled.xml", "refresh_interval_minutes": 15},
+        ).json()
+        with patch("app.main.fetch_feed", return_value=type("FeedResponse", (), {"items": [], "etag": None, "last_modified": None})()):
+            first = client.post(f"/api/workspaces/{workspace['id']}/ingest")
+            second = client.post(f"/api/workspaces/{workspace['id']}/ingest")
+        assert first.json()["sources"] == 1
+        assert second.json()["sources"] == 1
+        health = client.get(f"/api/workspaces/{workspace['id']}/sources/health").json()[0]
+        assert health["refresh_interval_minutes"] == 15
+        assert health["next_attempt_at"]
 
 
 def test_search_evidence_research_packet_and_command_api() -> None:
