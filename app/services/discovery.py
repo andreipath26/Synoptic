@@ -72,6 +72,9 @@ class CatalogSource:
     coverage_regions: tuple[str, ...] = ()
     languages: tuple[str, ...] = ()
     source_category: str = "unknown"
+    source_family: str = "other"
+    data_role: str = "observation"
+    access_mode: str = "public"
     primary_source: bool = False
     public_access: bool = True
     requires_api_key: bool = False
@@ -100,6 +103,9 @@ class CatalogSource:
             coverage_regions=_tuple(record.get("coverage_regions")),
             languages=_tuple(record.get("languages")),
             source_category=_normalise(str(record.get("source_category", "unknown"))),
+            source_family=_normalise(str(record.get("source_family", record.get("source_category", "other")))),
+            data_role=_normalise(str(record.get("data_role", "observation"))),
+            access_mode=_normalise(str(record.get("access_mode", "public"))),
             primary_source=bool(record.get("primary_source", False)),
             public_access=bool(record.get("public_access", True)),
             requires_api_key=bool(record.get("requires_api_key", False)),
@@ -210,6 +216,9 @@ class SourceCatalog:
             "languages": sorted({language for source in sources for language in source.languages}),
             "modalities": sorted({source.modality for source in sources}),
             "source_categories": sorted({source.source_category for source in sources}),
+            "source_families": sorted({source.source_family for source in sources}),
+            "data_roles": sorted({source.data_role for source in sources}),
+            "access_modes": sorted({source.access_mode for source in sources}),
             "free_public_sources": sum(source.public_access and not source.requires_api_key for source in sources),
         }
 
@@ -222,6 +231,8 @@ class SourceCatalog:
         regions: Iterable[str] = (),
         kinds: Iterable[str] = (),
         modalities: Iterable[str] = (),
+        families: Iterable[str] = (),
+        roles: Iterable[str] = (),
         limit: int = 20,
     ) -> DiscoveryResult:
         if limit < 1:
@@ -234,12 +245,18 @@ class SourceCatalog:
         region_filters = {_normalise(value) for value in regions if _normalise(value)}
         kind_filters = {_normalise(value) for value in kinds if _normalise(value)}
         modality_filters = {_normalise(value) for value in modalities if _normalise(value)}
+        family_filters = {_normalise(value) for value in families if _normalise(value)}
+        role_filters = {_normalise(value) for value in roles if _normalise(value)}
 
         ranked: list[DiscoveryCandidate] = []
         for source in self.all():
             if kind_filters and source.kind not in kind_filters:
                 continue
             if modality_filters and source.modality not in modality_filters:
+                continue
+            if family_filters and source.source_family not in family_filters:
+                continue
+            if role_filters and source.data_role not in role_filters:
                 continue
             country_match = self._matches_filter(country_filters, source.coverage_countries)
             language_match = self._matches_filter(language_filters, source.languages)
@@ -257,6 +274,8 @@ class SourceCatalog:
                 "tags": _tokens(" ".join(source.tags)),
                 "discovery_queries": _tokens(" ".join(source.discovery_queries)),
                 "category": _tokens(source.source_category),
+                "source_family": _tokens(source.source_family),
+                "data_role": _tokens(source.data_role),
                 "countries": _tokens(" ".join(source.coverage_countries)),
                 "regions": _tokens(" ".join(source.coverage_regions)),
                 "languages": _tokens(" ".join(source.languages)),
@@ -314,6 +333,8 @@ class SourceCatalog:
                 "regions": sorted(region_filters),
                 "kinds": sorted(kind_filters),
                 "modalities": sorted(modality_filters),
+                "families": sorted(family_filters),
+                "roles": sorted(role_filters),
             },
             selection_policy={
                 "ranking": "deterministic score, then stable source id",
@@ -351,6 +372,8 @@ def discover_sources(
     regions: Iterable[str] = (),
     kinds: Iterable[str] = (),
     modalities: Iterable[str] = (),
+    families: Iterable[str] = (),
+    roles: Iterable[str] = (),
     limit: int = 20,
     catalog: SourceCatalog | None = None,
 ) -> DiscoveryResult:
@@ -363,6 +386,8 @@ def discover_sources(
         regions=regions,
         kinds=kinds,
         modalities=modalities,
+        families=families,
+        roles=roles,
         limit=limit,
     )
 
