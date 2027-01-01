@@ -1,5 +1,7 @@
 import os
 import tempfile
+import threading
+import time
 from unittest.mock import patch
 
 database_file = tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False)
@@ -165,6 +167,58 @@ def test_ingestion_sets_next_attempt_and_due_only_skips_future_sources() -> None
         assert health["next_attempt_at"]
 
 
+def test_ingestion_collects_all_sources_concurrently_when_one_fails() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Concurrent sources"}).json()
+        workspace_id = workspace["id"]
+        first = client.post(
+            f"/api/workspaces/{workspace_id}/sources",
+            json={"name": "First", "url": "https://example.org/first.xml"},
+        ).json()
+        second = client.post(
+            f"/api/workspaces/{workspace_id}/sources",
+            json={"name": "Second", "url": "https://example.org/second.xml"},
+        ).json()
+        started: set[str] = set()
+        lock = threading.Lock()
+
+        def collect(url: str, **_kwargs):
+            with lock:
+                started.add(url)
+            time.sleep(0.05)
+            if url.endswith("first.xml"):
+                raise RuntimeError("first source unavailable")
+            return type(
+                "FeedResponse",
+                (),
+                {
+                    "items": [FeedItem(
+                        title="Second source observation",
+                        url="https://example.org/second-item",
+                        summary="Collected independently.",
+                        published_at=None,
+                        content_hash="second-source-item",
+                    )],
+                    "etag": None,
+                    "last_modified": None,
+                },
+            )()
+
+        with patch("app.main.fetch_feed", side_effect=collect):
+            result = client.post(f"/api/workspaces/{workspace_id}/ingest")
+
+        assert result.status_code == 200
+        assert started == {first["url"], second["url"]}
+        assert result.json()["sources"] == 2
+        assert result.json()["fetched"] == 1
+        assert len(result.json()["errors"]) == 1
+        health = client.get(f"/api/workspaces/{workspace_id}/sources/health").json()
+        first_health = next(source for source in health if source["name"] == "First")
+        second_health = next(source for source in health if source["name"] == "Second")
+        assert first_health["consecutive_failures"] == 1
+        assert second_health["last_error"] is None
+
+
 def test_search_evidence_research_packet_and_command_api() -> None:
     with TestClient(app) as client:
         workspace = client.post("/api/workspaces", json={"name": "Research"}).json()
@@ -251,3 +305,5 @@ def test_google_news_rss_source_is_keyless_and_localised() -> None:
         assert "hl=fr" in source["url"]
         assert "gl=FR" in source["url"]
         assert source["refresh_interval_minutes"] == 30
+
+
