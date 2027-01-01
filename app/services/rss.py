@@ -14,18 +14,38 @@ class FeedItem:
     content_hash: str
 
 
+@dataclass
+class FeedResponse:
+    items: list[FeedItem]
+    etag: str | None
+    last_modified: str | None
+    not_modified: bool = False
+
+
 def _hash_item(url: str, title: str, summary: str) -> str:
     value = "|".join((url.strip(), title.strip(), summary.strip()))
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def fetch_feed(url: str, timeout: float = 20.0) -> list[FeedItem]:
+def fetch_feed(
+    url: str,
+    timeout: float = 20.0,
+    etag: str | None = None,
+    last_modified: str | None = None,
+) -> FeedResponse:
+    request_headers = {"User-Agent": "Synoptic/0.1 (+https://github.com/andreipath26/Synoptic)"}
+    if etag:
+        request_headers["If-None-Match"] = etag
+    if last_modified:
+        request_headers["If-Modified-Since"] = last_modified
     response = httpx.get(
         url,
         timeout=timeout,
         follow_redirects=True,
-        headers={"User-Agent": "Synoptic/0.1 (+https://github.com/andreipath26/Synoptic)"},
+        headers=request_headers,
     )
+    if response.status_code == 304:
+        return FeedResponse([], response.headers.get("etag", etag), response.headers.get("last-modified", last_modified), True)
     response.raise_for_status()
     parsed = feedparser.parse(response.content)
     if getattr(parsed, "bozo", False) and not parsed.entries:
@@ -48,4 +68,8 @@ def fetch_feed(url: str, timeout: float = 20.0) -> list[FeedItem]:
                 content_hash=_hash_item(link, title, summary),
             )
         )
-    return items
+    return FeedResponse(
+        items,
+        response.headers.get("etag"),
+        response.headers.get("last-modified"),
+    )
