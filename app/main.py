@@ -123,6 +123,8 @@ def _source(row) -> Source:
     value["coverage_countries"] = [item for item in (value.get("coverage_countries") or "").split(",") if item]
     value["languages"] = [item for item in (value.get("languages") or "").split(",") if item]
     value["primary_source"] = bool(value.get("primary_source"))
+    value["public_access"] = bool(value.get("public_access", 1))
+    value["requires_api_key"] = bool(value.get("requires_api_key", 0))
     return Source(**value)
 
 
@@ -190,11 +192,15 @@ def add_source(workspace_id: int, payload: SourceCreate) -> Source:
     try:
         source_id = execute(
             """INSERT INTO sources(workspace_id, name, url, kind, publisher_country,
-               coverage_countries, languages, source_category, primary_source, refresh_interval_minutes)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               coverage_countries, languages, source_category, source_family, data_role,
+               modality, access_mode, public_access, requires_api_key, license_notes,
+               primary_source, refresh_interval_minutes)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (workspace_id, payload.name.strip(), str(payload.url), payload.kind,
              payload.publisher_country, ",".join(payload.coverage_countries),
-             ",".join(payload.languages), payload.source_category, int(payload.primary_source),
+             ",".join(payload.languages), payload.source_category, payload.source_family,
+             payload.data_role, payload.modality, payload.access_mode, int(payload.public_access),
+             int(payload.requires_api_key), payload.license_notes, int(payload.primary_source),
              payload.refresh_interval_minutes),
         )
     except Exception as exc:
@@ -250,7 +256,7 @@ def update_source(workspace_id: int, source_id: int, payload: SourceUpdate) -> S
             values.append(str(value))
         elif key in {"coverage_countries", "languages"}:
             values.append(",".join(value))
-        elif key == "primary_source":
+        elif key in {"primary_source", "public_access", "requires_api_key"}:
             values.append(int(value))
         else:
             values.append(value)
@@ -838,8 +844,14 @@ def create_evidence(workspace_id: int, payload: EvidenceCreate) -> dict:
     if not rows("SELECT id FROM items WHERE id = ? AND workspace_id = ?", (payload.item_id, workspace_id)):
         raise HTTPException(404, "Item not found in workspace")
     execute(
-        "INSERT OR IGNORE INTO evidence_fragments(workspace_id, item_id, quote, locator) VALUES (?, ?, ?, ?)",
-        (workspace_id, payload.item_id, payload.quote, payload.locator),
+        """INSERT OR IGNORE INTO evidence_fragments(
+           workspace_id, item_id, quote, locator, evidence_type, locator_type,
+           source_url, page, timestamp_start, timestamp_end, transformation, confidence)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (workspace_id, payload.item_id, payload.quote, payload.locator, payload.evidence_type,
+         payload.locator_type, str(payload.source_url) if payload.source_url else None,
+         payload.page, payload.timestamp_start, payload.timestamp_end,
+         payload.transformation, payload.confidence),
     )
     return dict(rows(
         "SELECT * FROM evidence_fragments WHERE workspace_id = ? AND item_id = ? AND quote = ? AND locator = ?",
