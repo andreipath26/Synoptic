@@ -53,6 +53,8 @@ from app.services.geospatial import extract_locations, haversine_km, normalize_l
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
 from app.services.local_files import MAX_FILE_BYTES, ingest_local_file
+from app.services.extended_ingestion import normalize_webhook
+from app.services.media_tools import extract_keyframes, transcribe_audio, image_region_evidence, MediaToolError
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -550,12 +552,13 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
                     """
                     INSERT OR IGNORE INTO items
                     (workspace_id, source_id, title, url, summary, published_at,
-                     content_hash, matched_topics)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     content_hash, matched_topics, observation_type)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         workspace_id, source["id"], item.title, item.url, item.summary,
                         item.published_at, item.content_hash, "\n".join(matched),
+                        "telemetry" if source["kind"] == "telemetry" else ("event" if source["kind"] in {"repository", "calendar", "webhook"} else "text"),
                     ),
                 )
                 if cursor.rowcount > 0:
@@ -1188,6 +1191,43 @@ def area_awareness_route(workspace_id: int, latitude: float, longitude: float, r
 @app.post("/api/workspaces/{workspace_id}/route-awareness")
 def route_awareness_route(workspace_id: int, payload: dict) -> dict:
     return route_awareness(workspace_id, payload)
+
+
+@app.post("/api/workspaces/{workspace_id}/webhooks/{source_id}", status_code=201)
+def receive_webhook(workspace_id: int, source_id: int, payload: dict, event_name: str | None = None) -> dict:
+    source_rows = rows("SELECT * FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id))
+    if not source_rows:
+        raise HTTPException(404, "Webhook source not found")
+    item = normalize_webhook(payload, source_url=source_rows[0]["url"], event_name=event_name)
+    with connect() as db:
+        cursor = db.execute("INSERT OR IGNORE INTO items(workspace_id, source_id, title, url, summary, published_at, content_hash, matched_topics, observation_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'event')", (workspace_id, source_id, item.title, item.url, item.summary, item.published_at, item.content_hash, ""))
+        item_id = db.execute("SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?", (workspace_id, item.content_hash)).fetchone()[0]
+        db.execute("INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, '', NULL, NULL, NULL)", (item_id, item.title, item.summary))
+    return {"item_id": item_id, "created": bool(cursor.rowcount > 0), "title": item.title}
+
+
+@app.post("/api/media/keyframes")
+def media_keyframes(payload: dict) -> list[dict]:
+    try:
+        return extract_keyframes(payload["path"], interval_seconds=int(payload.get("interval_seconds", 30)), limit=int(payload.get("limit", 20)))
+    except (KeyError, ValueError, OSError, MediaToolError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/media/transcribe")
+def media_transcribe(payload: dict) -> dict:
+    try:
+        return transcribe_audio(payload["path"], model_name=str(payload.get("model", "small")))
+    except (KeyError, ValueError, OSError, MediaToolError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/evidence/image-region")
+def image_region(payload: dict) -> dict:
+    try:
+        return image_region_evidence(text=str(payload["text"]), region=payload["region"], source=str(payload["source"]), confidence=float(payload.get("confidence", 1.0)))
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.post("/api/workspaces/{workspace_id}/items/{item_id}/relations", status_code=201)

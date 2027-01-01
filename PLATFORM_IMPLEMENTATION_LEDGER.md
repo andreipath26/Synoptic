@@ -45,17 +45,17 @@ the application or API and has test or repeatable implementation evidence.
 | HTML/webpages/change monitoring | Partial | Collection exists; change detection and archival policy do not. |
 | JSON/JSON-LD | Partial | JSON envelopes and JSON-LD media metadata exist; generic JSON-LD graph extraction does not. |
 | XML/CAP | Implemented | Universal XML/CAP normalisation and tests. |
-| CSV/spreadsheets | Partial | CSV exists; XLS/XLSX and range semantics do not. |
+| CSV/spreadsheets | Partial | CSV and XLSX extraction now produce sheet-located observations when optional `openpyxl` is installed; legacy XLS and range-aware editing remain. |
 | Sitemaps/pagination | Partial | Sitemap extraction exists; general pagination traversal does not. |
 | Press releases, documentation, blogs, newsletters, forums | Partial | Reachable feeds/pages work; dedicated discovery/classification connectors do not. |
 | Public video/audio metadata | Partial | Generic remote/local media inspection works; platform-specific channel/playlist/radio collectors do not. |
 | Captions/transcript segments | Partial | Linked WebVTT/SRT/plain transcript parsing creates timestamped observations; automatic platform transcript acquisition is incomplete. |
-| Local speech-to-text | Planned | No dependable pipeline is wired. |
-| Image pages/galleries/screenshots/OCR | Partial | Local optional Tesseract OCR exists; gallery discovery, screenshot capture, metadata, and region evidence do not. |
-| PDF/office/Markdown/archives/spreadsheets/presentations | Partial | PDF, DOCX, ODT, Markdown, text, CSV, HTML, JSON exist; archives, XLS/XLSX, PPT/PPTX, and robust page/slide/sheet evidence do not. |
-| GitHub/GitLab/Forgejo | Planned | No repository connector/event workflow. |
+| Local speech-to-text | Partial | Optional local `faster-whisper` transcription endpoint exists with explicit dependency failure; model packaging, resumable jobs, and timestamp evidence persistence remain. |
+| Image pages/galleries/screenshots/OCR | Partial | Local optional Tesseract OCR and image-region evidence contracts exist; gallery discovery, screenshot capture, and automatic region extraction remain. |
+| PDF/office/Markdown/archives/spreadsheets/presentations | Partial | PDF, DOCX, ODT, Markdown, text, CSV, HTML, JSON, bounded ZIP/TAR extraction, XLSX, PPTX, and page/slide/sheet locators exist; legacy formats and full office fidelity remain. |
+| GitHub/GitLab/Forgejo | Partial | Public repository event adapters exist for GitHub, GitLab, Forgejo, and Gitea; authenticated/private event streams and complete event schemas remain. |
 | Social/federated sources | Planned | No dependable connector set with terms/authentication/deletion handling. |
-| Webhooks/calendars/tasks/observability/scripts | Planned | No common ingestion interfaces. |
+| Webhooks/calendars/tasks/observability/scripts | Partial | Webhook event ingestion, ICS calendar extraction, and telemetry JSON normalization exist; outbound webhook delivery, task/calendar mutation, and broader observability remain. |
 | Local folders/mounted folders/bookmarks/notes/emails/submissions | Partial | Directory helper and single-file upload exist; the other integrations do not. |
 | Live streams/telemetry | Partial | Metadata and timestamp-ready observations exist; continuous windowed collection does not. |
 | Connector contract/plugin SDK | Partial | Connector result, raw payload, normalisation, health, provenance, and retries exist; stable third-party SDK/lifecycle/isolation do not. |
@@ -108,7 +108,7 @@ the application or API and has test or repeatable implementation evidence.
 | User-controlled alternate transport and outage diagnosis | Planned | No implementation. |
 | OSINT discovery | Partial | Catalog, live directories, web search, and Wikidata lookup exist; broad global discovery/ranking is incomplete. |
 | Passive infrastructure/public-record research | Planned | No dependable complete modules. |
-| Media forensics | Partial | Metadata, linked captions, timestamps, and optional OCR exist; keyframes, similarity, and source history do not. |
+| Media forensics | Partial | Metadata, linked captions, timestamps, optional OCR, bounded ffmpeg keyframe extraction, and image-region evidence contracts exist; similarity, durable keyframe storage, and source history remain. |
 | Profile schema and profile packs | Planned | No profile implementation. |
 | Collaboration and publishing controls | Partial | Local workspaces exist; roles, permissions, review, version history, audit, and controlled publishing do not. |
 | Whistleblowing and secure submissions | Planned | No isolated submission/reviewer/encryption/follow-up service. |
