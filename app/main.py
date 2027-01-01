@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import asdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 from datetime import datetime, timedelta, timezone
@@ -31,6 +32,7 @@ from app.services.commands import help_text, interpret
 from app.services.connectors import collect_source
 from app.services.discovery import catalog_metadata, discover_sources as discover_catalog_sources
 from app.services.reliability import RetryPolicy, run_with_retries
+from app.services.public_data import connector_specs
 from app.services.matching import match_topics, normalise_topics
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
@@ -256,6 +258,11 @@ def discover_sources(url: str = Query(min_length=8, max_length=2048)) -> dict:
 def source_catalog() -> dict:
     """Return the inspectable, replaceable public-source catalog metadata."""
     return catalog_metadata()
+
+
+@app.get("/api/connectors")
+def list_connector_specs() -> list[dict]:
+    return [asdict(spec) for spec in connector_specs()]
 
 
 @app.get("/api/discover/sources")
