@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, UploadFile, File
@@ -17,14 +18,15 @@ from app.schemas import (
 )
 from app.services.matching import match_topics, normalise_topics
 from app.services.rss import fetch_feed
-from app.services.web import fetch_webpage
+from app.services.web import discover_feeds, fetch_webpage
 
-app = FastAPI(title="Synoptic", version="0.2.0")
-
-
-@app.on_event("startup")
-def startup() -> None:
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
     init_db()
+    yield
+
+
+app = FastAPI(title="Synoptic", version="0.2.0", lifespan=lifespan)
 
 
 def _now() -> str:
@@ -36,7 +38,7 @@ def _workspace(row) -> Workspace:
         id=row["id"],
         name=row["name"],
         description=row["description"],
-        topics=[topic for topic in row["topics"].split("\\n") if topic],
+        topics=[topic for topic in row["topics"].split("\n") if topic],
         created_at=row["created_at"],
     )
 
@@ -73,7 +75,7 @@ def create_workspace(payload: WorkspaceCreate) -> Workspace:
     topics = normalise_topics(payload.topics)
     workspace_id = execute(
         "INSERT INTO workspaces(name, description, topics) VALUES (?, ?, ?)",
-        (payload.name.strip(), payload.description.strip(), "\\n".join(topics)),
+        (payload.name.strip(), payload.description.strip(), "\n".join(topics)),
     )
     return _workspace(rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))[0])
 
@@ -114,6 +116,8 @@ def update_source(workspace_id: int, source_id: int, payload: SourceUpdate) -> S
     for key, value in changes.items():
         assignments.append(f"{key} = ?")
         values.append(str(value) if key == "url" else value)
+    if "url" in changes or "kind" in changes:
+        assignments.extend(["etag = NULL", "last_modified = NULL"])
     values.extend([source_id, workspace_id])
     try:
         execute(
@@ -144,6 +148,17 @@ def list_sources(workspace_id: int) -> list[Source]:
             "SELECT * FROM sources WHERE workspace_id = ? ORDER BY id DESC", (workspace_id,)
         )
     ]
+
+
+@app.get("/api/discover")
+def discover_sources(url: str = Query(min_length=8, max_length=2048)) -> dict:
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "Only HTTP and HTTPS URLs can be discovered")
+    try:
+        feeds = discover_feeds(url)
+    except Exception as exc:
+        raise HTTPException(502, f"Could not inspect source: {type(exc).__name__}") from exc
+    return {"url": url, "feeds": feeds}
 
 
 @app.get("/api/workspaces/{workspace_id}/sources/health")
@@ -195,7 +210,7 @@ def ingest_workspace(workspace_id: int) -> IngestionResult:
             with connect() as db:
                 for item in source_items:
                     matched = match_topics(
-                        item.title, item.summary, workspace["topics"].split("\\n")
+                        item.title, item.summary, workspace["topics"].split("\n")
                     )
                     if not matched and workspace["topics"].strip():
                         continue
@@ -208,7 +223,7 @@ def ingest_workspace(workspace_id: int) -> IngestionResult:
                         """,
                         (
                             workspace_id, source["id"], item.title, item.url, item.summary,
-                            item.published_at, item.content_hash, "\\n".join(matched),
+                            item.published_at, item.content_hash, "\n".join(matched),
                         ),
                     )
                     inserted += int(cursor.rowcount > 0)
@@ -240,7 +255,7 @@ def ingest_workspace(workspace_id: int) -> IngestionResult:
             items_inserted = ?, errors = ?
         WHERE id = ?
         """,
-        (_now(), len(source_rows), fetched, inserted, "\\n".join(errors), run_id),
+        (_now(), len(source_rows), fetched, inserted, "\n".join(errors), run_id),
     )
     return IngestionResult(
         run_id=run_id,
