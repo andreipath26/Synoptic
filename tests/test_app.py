@@ -42,6 +42,26 @@ def test_workspace_and_source_lifecycle() -> None:
         assert source.json()["kind"] == "rss"
         assert source.json()["refresh_interval_minutes"] == 60
 
+        rich_source = client.post(
+            f"/api/workspaces/{workspace_id}/sources",
+            json={
+                "name": "Research dataset",
+                "url": "https://example.com/data.json",
+                "kind": "json_api",
+                "source_family": "research",
+                "data_role": "dataset",
+                "modality": "structured",
+                "access_mode": "api",
+                "public_access": True,
+                "requires_api_key": False,
+                "license_notes": "Public metadata",
+            },
+        )
+        assert rich_source.status_code == 201
+        assert rich_source.json()["source_family"] == "research"
+        assert rich_source.json()["data_role"] == "dataset"
+        assert rich_source.json()["modality"] == "structured"
+
         items = client.get(f"/api/workspaces/{workspace_id}/items")
         assert items.status_code == 200
         assert items.json() == []
@@ -114,6 +134,42 @@ def test_live_source_directory_is_exposed_without_credentials(monkeypatch) -> No
     with TestClient(app) as client:
         response = client.get("/api/source-directory", params={"family": "government", "limit": 5})
     assert response.status_code == 200
+
+
+def test_evidence_contract_preserves_locator_and_transformation_metadata() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Evidence contract"}).json()
+        source = client.post(
+            f"/api/workspaces/{workspace['id']}/sources",
+            json={"name": "Evidence feed", "url": "https://example.test/evidence"},
+        ).json()
+        with patch("app.main.collect_source") as collect:
+            collect.return_value = type(
+                "Result",
+                (),
+                {"items": [FeedItem("Observed claim", "https://example.test/item", "Claim text", None, "hash-1")], "etag": None, "last_modified": None, "raw_payload": "{}"},
+            )()
+            client.post(f"/api/workspaces/{workspace['id']}/ingest")
+        item = client.get(f"/api/workspaces/{workspace['id']}/items").json()[0]
+        evidence = client.post(
+            f"/api/workspaces/{workspace['id']}/evidence",
+            json={
+                "item_id": item["id"],
+                "quote": "Claim text",
+                "locator": "00:12-00:18",
+                "evidence_type": "transcript_segment",
+                "locator_type": "video_timestamp",
+                "source_url": "https://example.test/item",
+                "timestamp_start": 12,
+                "timestamp_end": 18,
+                "transformation": "local_transcription",
+                "confidence": 0.8,
+            },
+        )
+        assert evidence.status_code == 201
+        assert evidence.json()["locator_type"] == "video_timestamp"
+        assert evidence.json()["transformation"] == "local_transcription"
+        assert evidence.json()["confidence"] == 0.8
 
 
 def test_retry_policy_retries_transient_connector_failure() -> None:
