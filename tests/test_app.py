@@ -5,6 +5,7 @@ from unittest.mock import patch
 database_file = tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False)
 database_file.close()
 os.environ["SYNOPTIC_DATABASE"] = database_file.name
+os.environ["SYNOPTIC_AUTO_INGEST"] = "0"
 
 from fastapi.testclient import TestClient
 import httpx
