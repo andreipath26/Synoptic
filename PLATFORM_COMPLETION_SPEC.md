@@ -683,3 +683,24 @@ The live God’s Eye View repository has been audited as an architectural refere
 - contract, fixture, deterministic integration, security-negative, geospatial, voice, browser, deployment, and recovery tests.
 
 The full phase-by-phase plan is maintained in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md). No God’s Eye View data, visual stack, cloud voice dependency, or provider-specific implementation is to be imported wholesale without separate technical, security, and licensing review.
+
+
+## 23. AlternativeTo six-product integration
+
+The God’s Eye View alternative audit expands the completion requirements with:
+
+- normalized event records separate from source items;
+- source-family and syndication-aware deduplication;
+- deterministic verification states and downgrade/retraction paths;
+- reconciliation jobs and historical replay;
+- place-and-time research threads;
+- geospatial location roles, confidence, and provenance;
+- deterministic alerts with corroboration, freshness, geofences, escalation, cooldown, and delivery audit;
+- permissioned source/plugin extensions;
+- GDELT media-signal ingestion with media-volume bias disclosure;
+- durable map layers, user annotations, collections, and visibility controls;
+- canonical REST, MCP, CLI, voice, and scheduled-job surfaces;
+- optional forecast records with probability history and Brier scoring, kept separate from observed facts;
+- source-licence, privacy, security, and resource governance.
+
+The full product-by-product findings and implementation sequence are in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
