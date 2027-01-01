@@ -1446,3 +1446,23 @@ Required forecasting capabilities include:
 - forecast reports, dashboards, API, MCP, alerts, and voice queries.
 
 The detailed design is in the forecasting section of [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+
+## Complete capability-inventory integration
+
+The roadmap now treats Synoptic as five shared workflow modes—Follow, Research, Incident, Field, and Idea—over one evidence/provenance layer, with Forecasting as a first-class analytical vertical.
+
+The integration also adds:
+
+- full multimodal, repository, structured-data, social, live-stream, and local-file coverage;
+- versioned observations and fine-grained evidence locators;
+- source families, publisher relationships, event records, claims, contradictions, and reconciliation;
+- offline field operations and humanitarian coordination;
+- secure tip-line isolation;
+- MISP/OpenCTI interoperability;
+- route-aware geospatial analysis;
+- deterministic alerts, historical replay, and forecast calibration;
+- API, CLI, MCP, voice, and deployment parity;
+- explicit boundaries against tactical targeting, intrusion, covert surveillance, and speculation-as-fact.
+
+See [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md) for the complete scope and build order.
