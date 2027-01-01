@@ -320,3 +320,9 @@ Synoptic is not only a place to consume updates.
 It is a place to:
 
 > follow a subject, investigate it, organise evidence about it, understand change over time, and produce a defensible result.
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.
