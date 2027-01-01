@@ -2739,7 +2739,7 @@
         "international news",
         "BBC"
       ],
-      "default_enabled": false,
+      "default_enabled": true,
       "source_family": "news",
       "data_role": "bulletin",
       "access_mode": "feed"
