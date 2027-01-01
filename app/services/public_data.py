@@ -195,7 +195,9 @@ def fetch_json_records(url: str, *, records_path: str = "data", request_get: Cal
     requested_path = tuple(filter(None, records_path.split(".")))
     # APIs disagree on whether records live under data, results, items,
     # records, features, entries, or an Elasticsearch-style hits envelope.
-    if requested_path != ("data",) or not isinstance(payload, dict) or "data" in payload:
+    if isinstance(payload, list):
+        records = payload
+    elif requested_path != ("data",) or "data" in payload:
         for part in requested_path:
             records = records.get(part, []) if isinstance(records, dict) else []
     elif isinstance(payload, dict):
