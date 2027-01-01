@@ -113,6 +113,26 @@ def test_optional_search_and_entity_routes_are_wired(monkeypatch) -> None:
         assert entities.json() == []
 
 
+def test_scheduler_jobs_health_history_and_manual_retry_are_persistent() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Scheduler state"}).json()
+        workspace_id = workspace["id"]
+        source = client.post(
+            f"/api/workspaces/{workspace_id}/sources",
+            json={"name": "Scheduled source", "url": "https://example.org/scheduled-state.xml"},
+        ).json()
+        jobs = client.get(f"/api/workspaces/{workspace_id}/scheduler/jobs")
+        assert jobs.status_code == 200
+        assert any(job["id"] == f"source:{source['id']}" for job in jobs.json())
+        response = type("FeedResponse", (), {"items": [], "etag": None, "last_modified": None})()
+        with patch("app.main.fetch_feed", return_value=response):
+            retry = client.post(f"/api/workspaces/{workspace_id}/sources/{source['id']}/retry")
+        assert retry.status_code == 200
+        history = client.get(f"/api/workspaces/{workspace_id}/sources/{source['id']}/health-history")
+        assert history.status_code == 200
+        assert history.json()[0]["status"] == "success"
+
+
 def test_source_update_and_opml_export() -> None:
     with TestClient(app) as client:
         workspace = client.post("/api/workspaces", json={"name": "Research"})
