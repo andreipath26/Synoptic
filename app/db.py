@@ -1,7 +1,6 @@
 import os
 import sqlite3
 from pathlib import Path
-from typing import Iterator
 
 DATABASE_PATH = Path(os.getenv("SYNOPTIC_DATABASE", "synoptic.db"))
 
@@ -32,6 +31,10 @@ def init_db() -> None:
                 url TEXT NOT NULL,
                 kind TEXT NOT NULL DEFAULT 'rss',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                last_checked_at TEXT,
+                last_success_at TEXT,
+                last_error TEXT,
+                consecutive_failures INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(workspace_id, url)
             );
 
@@ -48,8 +51,29 @@ def init_db() -> None:
                 collected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(workspace_id, content_hash)
             );
+
+            CREATE TABLE IF NOT EXISTS ingestion_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                finished_at TEXT,
+                sources_seen INTEGER NOT NULL DEFAULT 0,
+                items_fetched INTEGER NOT NULL DEFAULT 0,
+                items_inserted INTEGER NOT NULL DEFAULT 0,
+                errors TEXT NOT NULL DEFAULT ''
+            );
             """
         )
+        _ensure_column(db, "sources", "last_checked_at", "TEXT")
+        _ensure_column(db, "sources", "last_success_at", "TEXT")
+        _ensure_column(db, "sources", "last_error", "TEXT")
+        _ensure_column(db, "sources", "consecutive_failures", "INTEGER NOT NULL DEFAULT 0")
+
+
+def _ensure_column(db: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    existing = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+    if column not in existing:
+        db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 def rows(query: str, params: tuple = ()) -> list[sqlite3.Row]:
