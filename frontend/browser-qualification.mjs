@@ -33,7 +33,9 @@ try {
     let body = []
     if (url.pathname === '/api/workspaces') body = [{ id: 1, name: 'Qualification workspace', description: '', topics: [], created_at: '2027-01-02T00:00:00Z' }]
     else if (url.pathname.endsWith('/sources/health')) body = []
-    else if (url.pathname.endsWith('/sources')) body = []
+    else if (url.pathname === '/api/workspaces/1/sources') body = [{ id: 7, name: 'Qualification source', url: 'https://example.test/feed', kind: 'rss', modality: 'text', source_family: 'research', languages: ['en'], coverage_countries: [], primary_source: false, consecutive_failures: 0, refresh_interval_minutes: 60 }]
+    else if (url.pathname.endsWith('/staleness')) body = { source_id: 7, stale: false, reason: 'fresh', age_seconds: 30, refresh_interval_seconds: 3600 }
+    else if (url.pathname.endsWith('/history')) body = [{ id: 1, event_type: 'content_changed', occurred_at: '2027-01-02T00:00:00Z', content_hash: 'qualification-hash' }]
     else if (url.pathname.endsWith('/items')) body = []
     else if (url.pathname.endsWith('/clusters') || url.pathname.endsWith('/entities')) body = []
     else if (url.pathname.endsWith('/graph')) body = { relationships: [] }
@@ -47,6 +49,10 @@ try {
   await page.getByRole('button', { name: 'Speak a command' }).waitFor()
   await page.getByRole('button', { name: 'Routes' }).click()
   await page.getByText('LIVE SPATIAL PLANNING', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Sources', exact: true }).first().click()
+  await page.getByText('Connected sources', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Inspect history' }).click()
+  await page.getByText('content changed', { exact: true }).waitFor()
 
   const unlabeled = await page.locator('button').evaluateAll(buttons => buttons
     .filter(button => !(button.textContent || '').trim() && !button.getAttribute('aria-label') && !button.getAttribute('title'))
