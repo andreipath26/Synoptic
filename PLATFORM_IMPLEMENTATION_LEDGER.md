@@ -284,5 +284,8 @@ wording above where it conflicts with the live implementation:
 Local evidence for the consolidated batch: 134 backend tests passed, frontend
 unit tests and production/PWA build passed, Python compilation passed,
 deployment qualification passed, database migrate/backup/restore tests passed,
-and `git diff --check` passed. The GitHub qualification workflow remains the
-final required verification before these items can be marked closed in G0.
+and `git diff --check` passed. GitHub Actions run 214 passed every qualification
+stage: browser, accessibility/PWA, deployment, migration/backup/restore,
+archive, backend, API smoke, Debian packaging/install smoke, and Docker runtime
+smoke. This consolidated batch is CLOSED. G0 remains open only for separate
+Phase 0 items not included in this batch; Phase 1 remains locked.

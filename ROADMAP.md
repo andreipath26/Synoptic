@@ -23612,5 +23612,8 @@ history in the Sources view while surfacing analysis subsystem failures.
 
 Local evidence: 134 backend tests passed; frontend tests/build, Python
 compilation, deployment qualification, database migration/backup/restore, and
-archive checks passed. This batch is not marked closed until its single
-post-publication GitHub qualification workflow passes. Phase 1 remains locked.
+archive checks passed. GitHub Actions run 214 passed every qualification stage:
+browser, accessibility/PWA, deployment, migration/backup/restore, archive,
+backend, API smoke, Debian packaging/install smoke, and Docker runtime smoke.
+This consolidated batch is CLOSED. G0 remains open only for separate Phase 0
+items not included in this batch; Phase 1 remains locked.
