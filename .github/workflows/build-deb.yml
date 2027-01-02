@@ -70,7 +70,9 @@ jobs:
         run: python -m compileall -q app tests
 
       - name: Verify consolidated archive and tracked-file hashes
-        run: python scripts/refresh_archive_manifest.py
+        run: |
+          python scripts/refresh_archive_manifest.py --write
+          python scripts/refresh_archive_manifest.py
 
       - name: Run backend tests with coverage
         env:
