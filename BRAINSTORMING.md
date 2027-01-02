@@ -827,12 +827,247 @@ Synoptic is successful when a new user can:
 
 This document is the authoritative brainstorming baseline for Synoptic. New ideas should be added without weakening the free-first, user-defined, evidence-preserving, self-hostable product direction.
 
----
+## 24. Live spatial planning and routing
 
-## Roadmap authority
+Synoptic will include live spatial planning and route-awareness as a general-purpose capability for field work, journalism, humanitarian movement, emergency response, travel awareness, and research.
 
-This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.
+The system must translate unstructured media and data into structured spatial objects before using them for planning:
 
-## Sequence status
+1. extract place names, explicit coordinates, route segments, facilities, hazards, and service references from text, documents, images, transcripts, and field reports;
+2. retain the original text/media, locator, timestamp, source, and transformation;
+3. geocode named locations through an explicit free Nominatim-compatible operation or a self-hosted geocoder;
+4. mark geocoder results as candidates until independently verified;
+5. preserve uncertainty and geographic precision;
+6. pass verified or explicitly accepted coordinates into an open routing graph;
+7. overlay source-backed road closures, hazards, water, medical facilities, shelters, aid points, communications, fuel, and other operational layers;
+8. calculate and compare information-based route options;
+9. show why a route was included, excluded, or flagged;
+10. refresh route awareness as new observations arrive.
 
-Any phases, batches, implementation orders, or rollout sequences written in this supporting document are historical or subject-specific source material. The only active implementation sequence is in [ROADMAP.md](ROADMAP.md).
+The default routing adapter will support free OSRM-compatible services and self-hosted OSRM, GraphHopper, or Valhalla-compatible deployments. Synoptic must never present a straight-line distance or an unverified geocoder candidate as a navigable or safe route.
+
+The feature includes persisted movement plans, route geometry, distance and duration, alternate routes, live awareness overlays, route-change updates, cited briefs, and eventually offline route packs, check-ins, low-bandwidth synchronization, and private team coordination.
+
+This remains a situational-awareness and decision-support capability. It does not provide target selection, combat-route optimization, weapons guidance, engagement advice, or battlefield command and control.
+
+## 23. Comparable products and capabilities to study
+
+Synoptic should study adjacent products for proven ingestion, monitoring, research, archival, and dashboard patterns. These products are references and integration ideas—not a change to Synoptic's general-purpose scope. Synoptic remains a user-defined information aggregation, monitoring, research, and evidence workspace rather than a conflict-only dashboard.
+
+### 23.1 Continuous monitoring and change detection — Follow Mode
+
+#### changedetection.io and urlwatch
+
+Self-hosted tools focused specifically on watching webpages, JSON endpoints, and sitemaps for visual or text differences. They can notify users when monitored content changes.
+
+Potential lessons for Synoptic:
+
+- page and endpoint watch definitions;
+- text-difference and visual-difference detection;
+- sitemap monitoring;
+- per-watch schedules and thresholds;
+- change snapshots and before/after comparison;
+- alert suppression and acknowledgement;
+- source health and last-success metadata.
+
+#### FreshRSS / Miniflux with RSSHub / RSS-Bridge
+
+This is the standard self-hosted feed aggregation pattern: RSS readers such as FreshRSS or Miniflux collect normalized feeds, while RSSHub and RSS-Bridge turn websites, social channels, and other non-RSS sources into feeds.
+
+Potential lessons for Synoptic:
+
+- broad RSS and Atom ingestion;
+- feed normalization and deduplication;
+- user-controlled subscriptions;
+- conversion of non-RSS sources into normalized feed records;
+- per-source refresh intervals and failure reporting;
+- keeping feed items linked to their original URLs;
+- self-hosted operation with no mandatory paid data provider.
+
+#### Glance
+
+A lightweight, self-hosted personal dashboard that aggregates RSS feeds, subreddit threads, Hacker News, GitHub releases, and videos into configurable panels.
+
+Potential lessons for Synoptic:
+
+- low-resource deployment;
+- configurable dashboard panels;
+- multiple source types in one view;
+- video and community-source widgets;
+- simple configuration that remains usable on a small server;
+- useful defaults without forcing one fixed information domain.
+
+#### Huginn
+
+An open-source agent system similar to self-hosted Zapier or IFTTT. It scrapes websites, monitors events, transforms data, and routes updates between agents.
+
+Potential lessons for Synoptic:
+
+- composable monitoring agents;
+- event-triggered workflows;
+- extraction and transformation steps;
+- routing events to another workflow or destination;
+- user-defined automation chains;
+- explicit visibility into what triggered an action.
+
+#### Where Synoptic differs
+
+These tools generally stop at delivery: they show a feed, a panel, an event, or a page difference. Synoptic must go further by providing:
+
+- structured evidence linking;
+- preserved raw observations and provenance;
+- contradiction tracking;
+- confidence and uncertainty handling;
+- entity and relationship context;
+- research workspaces;
+- incident chronology;
+- user-defined Follow, Research, Incident, Field, and Idea workflows;
+- deterministic, inspectable processing before optional model assistance.
+
+### 23.2 Investigative and intelligence platforms — Research and Incident Modes
+
+#### OpenCTI and MISP
+
+Heavyweight open-source platforms for cyber threat intelligence. OpenCTI in particular shares several patterns relevant to Synoptic: connectors, entity relationships, timelines, confidence scores, provenance, and structured intelligence objects. These platforms are tightly coupled to cybersecurity and commonly require heavier infrastructure such as Elasticsearch, Redis, and RabbitMQ.
+
+Potential lessons for Synoptic:
+
+- connector lifecycle management;
+- typed entities and relationships;
+- confidence and provenance fields;
+- observable timelines;
+- structured object linking;
+- import/export contracts;
+- explicit source and evidence references.
+
+Synoptic should not copy the cybersecurity-only scope or heavyweight infrastructure requirement. Its baseline should remain general-purpose, lightweight, SQLite-first, and capable of running without paid services.
+
+#### OCCRP Aleph
+
+An open-source investigative data platform for journalists. It is designed to ingest large document dumps, PDFs, and datasets, extract entities, and map relationships.
+
+Potential lessons for Synoptic:
+
+- document-dump ingestion;
+- PDF and dataset processing;
+- entity extraction;
+- relationship discovery;
+- cross-document search;
+- source-preserving investigative workflows;
+- handling large evidence collections.
+
+#### Maltego
+
+A commercial/community tool with strong entity-relationship graphing and OSINT transforms. It is focused on graph pivoting and transformation-based investigation rather than continuous general-purpose monitoring.
+
+Potential lessons for Synoptic:
+
+- graph pivots from one entity to related entities;
+- transform-style source discovery;
+- visual relationship exploration;
+- keeping each pivot tied to a source and transformation result.
+
+#### Where Synoptic differs
+
+These tools are either domain-locked, graph-pivot focused, or heavy enterprise deployments designed primarily for static investigative collections. Synoptic should remain a lightweight, general-purpose SQLite workspace that supports everyday research, monitoring, incident tracking, and field use while still handling documents, datasets, entities, relationships, and timelines.
+
+### 23.3 Local-first knowledge and AI research workspaces
+
+#### Khoj
+
+An open-source, self-hostable AI second brain that indexes local documents such as PDFs, Markdown, and notes, connects to local or remote language models, schedules web automations, and answers questions with citations.
+
+Potential lessons for Synoptic:
+
+- local document indexing;
+- optional local-model integration;
+- scheduled web automations;
+- citation-oriented answers;
+- self-hosted operation;
+- keeping remote AI providers optional.
+
+Synoptic must preserve its deterministic evidence layer. AI-generated answers should remain clearly separated from source material, extracted observations, and user-authored conclusions.
+
+#### Karakeep (formerly Hoarder) and Wallabag
+
+Self-hosted save-everything and archival tools for bookmarking URLs and preserving full webpage snapshots, PDFs, and images, with local search and optional AI tagging.
+
+Potential lessons for Synoptic:
+
+- URL capture;
+- webpage archiving;
+- PDF and image preservation;
+- local search;
+- saved-source collections;
+- optional classification and tagging;
+- preserving the original page alongside extracted content.
+
+#### Logseq, Obsidian, and Anytype
+
+Local-first personal knowledge-management tools that are strong for manual linking, PDF annotation, structured notes, and personal knowledge graphs. They generally lack automated ingestion pipelines, connector health monitoring, and broad source aggregation.
+
+Potential lessons for Synoptic:
+
+- manual notes and annotations;
+- backlinks and bidirectional relationships;
+- graph navigation;
+- local ownership of workspace data;
+- exportable files and portable workspaces;
+- human-authored context around collected evidence.
+
+#### Where Synoptic differs
+
+PKM and retrieval-augmented-generation tools commonly make AI summaries or vector search the primary interface. Synoptic must instead enforce deterministic extraction, preserve raw evidence and provenance, and maintain a strict separation between:
+
+- source material;
+- parsed observations;
+- evidence fragments;
+- model-generated inference;
+- user-authored claims and decisions.
+
+AI can be added as an optional accelerator for summarization, extraction suggestions, clustering, translation, and question answering, but the free baseline must remain useful without a model or API key.
+
+### 23.4 Commercial all-in-one platforms
+
+#### Feedly — Threat Intelligence and Market Intelligence tiers
+
+Feedly provides AI-powered deduplication, entity tracking, trend monitoring, and team briefings across web, RSS, and social sources. Its advanced intelligence capabilities are cloud-hosted and expensive compared with Synoptic's free-first self-hosted goal.
+
+Potential lessons for Synoptic:
+
+- topic and entity tracking;
+- deduplication across many sources;
+- trend views;
+- team briefings;
+- configurable intelligence feeds;
+- source and topic prioritisation.
+
+Synoptic should provide the core utility without requiring a subscription, while allowing users to configure paid providers or API keys when they choose.
+
+#### Recorded Future, Dataminr, and Meltwater
+
+Enterprise media, risk, and threat-monitoring platforms that combine multimodal ingestion, alerting, entity tracking, and intelligence workflows. Their pricing commonly starts at tens of thousands of dollars per year for enterprise deployments.
+
+Potential lessons for Synoptic:
+
+- multi-modal ingestion;
+- event detection and alerting;
+- entity and risk tracking;
+- high-volume source processing;
+- configurable briefings;
+- workflow-oriented dashboards;
+- source health and alert prioritisation.
+
+Synoptic must not copy their cloud lock-in or pricing model. The intended baseline is a self-hosted, cross-platform, lightweight application that works with free public sources and user-provided data. Paid services and API keys should be optional enhancements, never prerequisites for the platform to function.
+
+### 23.5 Product direction resulting from this comparison
+
+The comparison reinforces the following design direction:
+
+1. Borrow proven monitoring primitives: watches, schedules, diffs, snapshots, feed normalization, and alert acknowledgement.
+2. Borrow proven intelligence primitives: typed entities, relationships, timelines, confidence, provenance, connectors, and import/export contracts.
+3. Borrow proven local-first primitives: archives, annotations, backlinks, portable workspaces, local search, and optional local AI.
+4. Borrow proven dashboard primitives: configurable panels, multiple modalities, source health, topic views, and user-defined layouts.
+5. Keep Synoptic's differentiator: a general-purpose evidence workspace that joins continuous monitoring, research, incident chronology, field reporting, and user-defined information needs in one lightweight, inspectable system.
+6. Preserve the free-first contract: thousands of public sources and user-provided sources should remain usable without mandatory payments, subscriptions, or API keys.
+7. Preserve the provenance contract: every important observation should remain traceable to its original source, retrieval time, transformation, and evidence location.

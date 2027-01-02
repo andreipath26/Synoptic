@@ -16,6 +16,8 @@ import json
 import re
 import subprocess
 import tempfile
+import tarfile
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
@@ -328,6 +330,87 @@ def _odt_document(data: bytes, source_url: str) -> list[DocumentObservation]:
         raise DocumentFormatError(f"Unable to parse ODT: {exc}") from exc
 
 
+def _xlsx_document(data: bytes, source_url: str) -> list[DocumentObservation]:
+    module = _optional_module("openpyxl", "xlsx", "openpyxl")
+    try:
+        workbook = module.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        result = []
+        for sheet in workbook.worksheets:
+            rows = []
+            for values in sheet.iter_rows(values_only=True):
+                cells = [_text(value) for value in values if value is not None and _text(value)]
+                if cells:
+                    rows.append(" | ".join(cells))
+            if rows:
+                result.append(_observation(f"Spreadsheet: {sheet.title}", f"{source_url}#sheet={quote(sheet.title)}", "\n".join(rows), locator_metadata={
+                    "document_type": "xlsx", "locator_type": "sheet", "locator": sheet.title, "sheet": sheet.title,
+                }))
+        return result
+    except Exception as exc:
+        raise DocumentFormatError(f"Unable to parse XLSX: {exc}") from exc
+
+
+def _pptx_document(data: bytes, source_url: str) -> list[DocumentObservation]:
+    module = _optional_module("pptx", "pptx", "python-pptx")
+    try:
+        presentation = module.Presentation(io.BytesIO(data))
+        result = []
+        for index, slide in enumerate(presentation.slides, start=1):
+            text = _text(" ".join(shape.text for shape in slide.shapes if hasattr(shape, "text")))
+            if text:
+                result.append(_observation(f"Presentation slide {index}", f"{source_url}#slide={index}", text, locator_metadata={
+                    "document_type": "pptx", "locator_type": "slide", "locator": f"slide {index}", "slide": index,
+                }))
+        return result
+    except Exception as exc:
+        raise DocumentFormatError(f"Unable to parse PPTX: {exc}") from exc
+
+
+def _archive_document(data: bytes, source_url: str, filename: str) -> list[DocumentObservation]:
+    result: list[DocumentObservation] = []
+    suffix = Path(filename).suffix.casefold()
+    try:
+        if suffix == ".zip":
+            archive = zipfile.ZipFile(io.BytesIO(data))
+            members = [(info.filename, archive.read(info)) for info in archive.infolist() if not info.is_dir()]
+        else:
+            archive = tarfile.open(fileobj=io.BytesIO(data), mode="r:*")
+            members = []
+            for info in archive.getmembers():
+                if info.isfile() and info.size <= 25 * 1024 * 1024:
+                    handle = archive.extractfile(info)
+                    if handle:
+                        members.append((info.name, handle.read()))
+        for member_name, member_data in members:
+            try:
+                nested = normalize_document(member_data, filename=member_name, source_url=f"{source_url}#{quote(member_name)}")
+            except (UnsupportedDocumentError, DocumentDependencyError):
+                continue
+            for item in nested:
+                item.locator_metadata.update({"archive_member": member_name, "locator_type": "archive_member", "locator": member_name})
+                result.append(item)
+        return result
+    except (zipfile.BadZipFile, tarfile.TarError, OSError) as exc:
+        raise DocumentFormatError(f"Unable to parse archive: {exc}") from exc
+
+
+def _ics_document(data: bytes | str, source_url: str) -> list[DocumentObservation]:
+    content = _read_text(data, "utf-8").replace("\r\n ", "").replace("\n ", "")
+    result = []
+    for index, block in enumerate(re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", content, re.S), start=1):
+        fields = {}
+        for line in block.splitlines():
+            if ":" in line:
+                key, value = line.split(":", 1)
+                fields[key.split(";", 1)[0].upper()] = value.strip()
+        title = fields.get("SUMMARY") or f"Calendar event {index}"
+        summary = " — ".join(value for value in (fields.get("DESCRIPTION"), fields.get("LOCATION")) if value)
+        result.append(_observation(title, f"{source_url}#event={index}", summary, published_at=fields.get("DTSTART"), locator_metadata={
+            "document_type": "ics", "locator_type": "calendar_event", "locator": f"VEVENT {index}", "event_index": index,
+        }))
+    return result
+
+
 def normalize_document(data: bytes | str, *, filename: str = "document.txt", source_url: str | None = None, kind: str = "auto") -> list[DocumentObservation]:
     """Normalize document bytes/text into FeedItem-compatible observations."""
     effective_url = _source_url(source_url, filename)
@@ -352,6 +435,14 @@ def normalize_document(data: bytes | str, *, filename: str = "document.txt", sou
         return _docx_document(binary, effective_url)
     if normalized_kind == "odt":
         return _odt_document(binary, effective_url)
+    if normalized_kind in {"xlsx", "xlsm"}:
+        return _xlsx_document(binary, effective_url)
+    if normalized_kind in {"pptx"}:
+        return _pptx_document(binary, effective_url)
+    if normalized_kind in {"zip", "tar", "gz", "tgz", "bz2", "xz"}:
+        return _archive_document(binary, effective_url, filename)
+    if normalized_kind in {"ics", "ical", "calendar"}:
+        return _ics_document(binary, effective_url)
     if normalized_kind in {"png", "jpg", "jpeg", "tif", "tiff", "webp", "bmp"}:
         return _ocr_document(binary, effective_url, filename)
     raise UnsupportedDocumentError(f"Unsupported document format: {normalized_kind}")

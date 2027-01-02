@@ -351,4 +351,3 @@ def search_directories(
         "errors": errors,
         "directory_metadata": directory_metadata(),
     }
-

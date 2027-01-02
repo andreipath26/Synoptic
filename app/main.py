@@ -2,6 +2,7 @@ import asyncio
 from dataclasses import asdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
+import json
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -31,6 +32,9 @@ from app.schemas import (
     ResearchQuestionCreate,
     ClaimCreate,
     AnnotationCreate,
+    WorkflowCreate,
+    WorkflowLinkCreate,
+    WorkflowTaskCreate,
 )
 from app.services.commands import help_text, interpret
 from app.services.connectors import collect_source
@@ -41,12 +45,18 @@ from app.services.public_data import connector_specs
 from app.services.searxng import search as search_searxng
 from app.services.wikidata import search as search_wikidata
 from app.services.clustering import cluster_items, suggest_incidents
-from app.services.entities import extract_entities, relationships_for_item
+from app.services.entities import extract_entities, relationships_for_item, normalize_entities, normalize_relationships
 from app.services.matching import match_topics, normalise_topics
 from app.services.claims import create_claim as service_create_claim, get_claim as service_get_claim, link_claim_evidence, claim_evidence as service_claim_evidence, list_claims as service_list_claims, add_annotation as service_add_annotation, list_annotations as service_list_annotations, create_evidence_location as service_create_evidence_location, get_evidence_location as service_get_evidence_location
+from app.services.workflows import create_workflow, list_workflows, get_workflow, link_workflow, add_task, set_workflow_status, evaluate_follow
+from app.services.geospatial import extract_locations, haversine_km, normalize_location, validate_coordinates
+from app.services.routing import RoutingError, fetch_route, normalize_waypoints
+from app.services.geocoding import GeocodingError, geocode
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
 from app.services.local_files import MAX_FILE_BYTES, ingest_local_file
+from app.services.extended_ingestion import normalize_webhook
+from app.services.media_tools import extract_keyframes, transcribe_audio, image_region_evidence, MediaToolError
 from app.services.network_policy import OutboundURLPolicyError, validate_public_http_url
 
 @asynccontextmanager
@@ -184,6 +194,33 @@ def _persist_parser_location(db, workspace_id: int, item_id: int, item) -> None:
             raise ValueError(f"Invalid parser evidence location for item {item_id}: {exc}") from exc
 
 
+def _persist_extracted_locations(db, workspace_id: int, item_id: int, title: str, summary: str, source_url: str) -> None:
+    """Persist explicit coordinate and named-place entities without guessing geometry."""
+    for mention in extract_locations(f"{title}\n{summary}", source=source_url):
+        db.execute(
+            "INSERT OR IGNORE INTO locations(workspace_id, label, kind, country_code, region_code, latitude, longitude, provenance, confidence, resolution_status, verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                workspace_id,
+                mention.text,
+                mention.kind,
+                mention.country_code,
+                mention.region_code,
+                mention.latitude,
+                mention.longitude,
+                json.dumps(mention.provenance.to_dict(), ensure_ascii=False),
+                mention.confidence,
+                "resolved" if mention.latitude is not None else "unresolved",
+                0,
+            ),
+        )
+        location = db.execute(
+            "SELECT id FROM locations WHERE workspace_id = ? AND label = ? AND latitude IS ? AND longitude IS ? ORDER BY id DESC LIMIT 1",
+            (workspace_id, mention.text, mention.latitude, mention.longitude),
+        ).fetchone()
+        if location:
+            db.execute("INSERT OR IGNORE INTO item_locations(item_id, location_id, relation) VALUES (?, ?, 'mentioned')", (item_id, location[0]))
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "synoptic", "version": "0.2.0"}
@@ -249,6 +286,7 @@ def add_source(workspace_id: int, payload: SourceCreate) -> Source:
            VALUES (?, ?, ?, ?, NULL)""",
         (f"source:{source_id}", workspace_id, source_id, payload.refresh_interval_minutes),
     )
+    execute("INSERT INTO source_history(workspace_id, source_id, event_type, previous_url, details) VALUES (?, ?, 'created', ?, ?)", (workspace_id, source_id, str(payload.url), payload.name.strip()))
     return _source(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0])
 
 
@@ -281,6 +319,7 @@ def update_source(workspace_id: int, source_id: int, payload: SourceUpdate) -> S
     )
     if not source_rows:
         raise HTTPException(404, "Source not found")
+    before = dict(source_rows[0])
     changes = payload.model_dump(exclude_none=True)
     if not changes:
         return _source(source_rows[0])
@@ -308,14 +347,21 @@ def update_source(workspace_id: int, source_id: int, payload: SourceUpdate) -> S
         if "UNIQUE constraint" in str(exc):
             raise HTTPException(409, "This source is already in the workspace") from exc
         raise
-    return _source(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0])
+    after = dict(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0])
+    execute("INSERT INTO source_history(workspace_id, source_id, event_type, previous_url, details) VALUES (?, ?, 'updated', ?, ?)", (workspace_id, source_id, before.get("url"), json.dumps({"before": before, "after": after}, sort_keys=True, default=str)))
+    return _source(after)
 
 
 @app.delete("/api/workspaces/{workspace_id}/sources/{source_id}", status_code=204)
 def delete_source(workspace_id: int, source_id: int) -> None:
-    if not rows("SELECT id FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id)):
+    source_rows = rows("SELECT * FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id))
+    if not source_rows:
         raise HTTPException(404, "Source not found")
-    execute("DELETE FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id))
+    source = dict(source_rows[0])
+    execute("INSERT INTO source_history(workspace_id, source_id, event_type, previous_url, details) VALUES (?, ?, 'deleted', ?, ?)", (workspace_id, source_id, source.get("url"), source.get("name", "")))
+    # Retain the source row so its history and provenance remain queryable.
+    # The normal source list hides archived rows.
+    execute("UPDATE sources SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?", (source_id, workspace_id))
 
 
 @app.get("/api/workspaces/{workspace_id}/sources", response_model=list[Source])
@@ -325,13 +371,15 @@ def list_sources(workspace_id: int) -> list[Source]:
     return [
         _source(row)
         for row in rows(
-            "SELECT * FROM sources WHERE workspace_id = ? ORDER BY id DESC", (workspace_id,)
+            "SELECT * FROM sources WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY id DESC", (workspace_id,)
         )
     ]
 
 
 @app.get("/api/discover")
 def discover_sources(url: str = Query(min_length=8, max_length=2048)) -> dict:
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(400, "Only HTTP and HTTPS URLs can be discovered")
     try:
         validate_public_http_url(url)
         feeds = discover_feeds(url)
@@ -560,12 +608,13 @@ def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str)
                     """
                     INSERT OR IGNORE INTO items
                     (workspace_id, source_id, title, url, summary, published_at,
-                     content_hash, matched_topics)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     content_hash, matched_topics, observation_type)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         workspace_id, source["id"], item.title, item.url, item.summary,
                         item.published_at, item.content_hash, "\n".join(matched),
+                        "telemetry" if source["kind"] == "telemetry" else ("event" if source["kind"] in {"repository", "calendar", "webhook"} else "text"),
                     ),
                 )
                 item_row = db.execute(
@@ -592,6 +641,7 @@ def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str)
                         (item_id, item.title, item.summary, "\n".join(matched), item_language, item_country, None),
                     )
                     _persist_parser_location(db, workspace_id, item_id, item)
+                    _persist_extracted_locations(db, workspace_id, item_id, item.title, item.summary, item.url)
                 db.execute(
                     """INSERT INTO provenance_records
                        (workspace_id, item_id, raw_observation_id, transformation)
@@ -688,6 +738,16 @@ def source_health_history(workspace_id: int, source_id: int, limit: int = Query(
     )]
 
 
+@app.get("/api/workspaces/{workspace_id}/sources/{source_id}/history")
+def source_history(workspace_id: int, source_id: int, limit: int = Query(100, ge=1, le=500)) -> list[dict]:
+    if not rows("SELECT id FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id)):
+        raise HTTPException(404, "Source not found")
+    return [dict(row) for row in rows(
+        "SELECT * FROM source_history WHERE workspace_id = ? AND source_id = ? ORDER BY occurred_at DESC, id DESC LIMIT ?",
+        (workspace_id, source_id, limit),
+    )]
+
+
 @app.post("/api/workspaces/{workspace_id}/sources/{source_id}/retry", response_model=IngestionResult)
 def retry_source(workspace_id: int, source_id: int) -> IngestionResult:
     if not rows("SELECT id FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id)):
@@ -747,6 +807,9 @@ def rebuild_deterministic_analysis(workspace_id: int) -> dict:
     with connect() as db:
         db.execute("DELETE FROM cluster_items WHERE cluster_id IN (SELECT id FROM clusters WHERE workspace_id = ?)", (workspace_id,))
         db.execute("DELETE FROM clusters WHERE workspace_id = ?", (workspace_id,))
+        db.execute("DELETE FROM relationships WHERE workspace_id = ?", (workspace_id,))
+        db.execute("DELETE FROM item_entities WHERE item_id IN (SELECT id FROM items WHERE workspace_id = ?)", (workspace_id,))
+        db.execute("DELETE FROM entities WHERE workspace_id = ?", (workspace_id,))
         for cluster in cluster_results:
             if isinstance(cluster, dict):
                 cluster_id = cluster["id"]
@@ -765,30 +828,37 @@ def rebuild_deterministic_analysis(workspace_id: int) -> dict:
                 (cluster_id, workspace_id, cluster_reason, ",".join(shared_tokens)),
             )
             db.executemany("INSERT INTO cluster_items(cluster_id, item_id) VALUES (?, ?)", [(cluster_id, item_id) for item_id in cluster_item_ids])
+        candidates, relation_candidates = [], []
         for item in item_rows:
             item_id = item["id"]
             text = f"{item['title']} {item['summary']}"
             found = extract_entities(text)
-            for entity in found:
-                db.execute(
-                    "INSERT OR IGNORE INTO entities(workspace_id, name, entity_type, confidence) VALUES (?, ?, ?, ?)",
-                    (workspace_id, entity["name"], entity["entity_type"], entity["confidence"]),
-                )
-                entity_row = db.execute(
-                    "SELECT id FROM entities WHERE workspace_id = ? AND name = ? AND entity_type = ?",
-                    (workspace_id, entity["name"], entity["entity_type"]),
-                ).fetchone()
-                db.execute(
-                    "INSERT OR IGNORE INTO item_entities(item_id, entity_id, start_offset, end_offset) VALUES (?, ?, ?, ?)",
-                    (item_id, entity_row[0], entity["start"], entity["end"]),
-                )
-            for relation in relationships_for_item(item_id, text):
-                left = db.execute("SELECT id FROM entities WHERE workspace_id = ? AND name = ?", (workspace_id, relation["left"])).fetchone()
-                right = db.execute("SELECT id FROM entities WHERE workspace_id = ? AND name = ?", (workspace_id, relation["right"])).fetchone()
-                if left and right:
+            candidates.extend({**entity, "item_id": item_id, "source_id": item["source_id"]} for entity in found)
+            relation_candidates.extend(relationships_for_item(item_id, text))
+            db.execute(
+                "INSERT OR REPLACE INTO timeline_events(workspace_id, item_id, event_time, title, source_id) VALUES (?, ?, ?, ?, ?)",
+                (workspace_id, item_id, item["published_at"] or item["collected_at"], item["title"], item["source_id"]),
+            )
+        normalized = normalize_entities(candidates)
+        stable_to_db = {}
+        for entity in normalized:
+            db.execute(
+                "INSERT OR IGNORE INTO entities(workspace_id, name, entity_type, confidence, canonical_name, aliases, stable_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (workspace_id, entity.canonical_name, entity.entity_type, entity.confidence, entity.canonical_name, json.dumps(entity.aliases), entity.entity_id),
+            )
+            row = db.execute("SELECT id FROM entities WHERE workspace_id = ? AND stable_id = ?", (workspace_id, entity.entity_id)).fetchone()
+            if row:
+                stable_to_db[entity.entity_id] = row[0]
+                for item_id in entity.item_ids:
+                    db.execute("INSERT OR IGNORE INTO item_entities(item_id, entity_id) VALUES (?, ?)", (int(item_id), row[0]))
+        normalized_relationships = normalize_relationships(relation_candidates, normalized)
+        for relation in normalized_relationships:
+            left, right = stable_to_db.get(relation.left_entity_id), stable_to_db.get(relation.right_entity_id)
+            if left and right:
+                for item_id in relation.item_ids or [None]:
                     db.execute(
                         "INSERT OR IGNORE INTO relationships(workspace_id, left_entity_id, right_entity_id, relation, item_id, confidence) VALUES (?, ?, ?, ?, ?, ?)",
-                        (workspace_id, left[0], right[0], relation["relation"], item_id, relation["confidence"]),
+                        (workspace_id, left, right, relation.relation, int(item_id) if item_id else None, relation.confidence),
                     )
             db.execute(
                 "INSERT OR REPLACE INTO timeline_events(workspace_id, item_id, event_time, title, source_id) VALUES (?, ?, ?, ?, ?)",
@@ -854,11 +924,30 @@ def search_items(
     has_evidence: bool | None = None,
     confidence_min: float | None = Query(default=None, ge=0, le=1),
     entity_id: int | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    radius_km: float | None = Query(default=None, ge=0, le=500),
 ) -> list[Item]:
+    # ``search_items`` is reused by command and research routes as a normal
+    # Python function, where FastAPI defaults remain Query objects.
+    if not isinstance(confidence_min, (int, float)):
+        confidence_min = None
+    if not isinstance(latitude, (int, float)):
+        latitude = None
+    if not isinstance(longitude, (int, float)):
+        longitude = None
+    if not isinstance(radius_km, (int, float)):
+        radius_km = None
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
         raise HTTPException(404, "Workspace not found")
-    terms = [term for term in re.findall(r"[^\s]+", q) if term]
-    fts_query = " AND ".join('"' + term.replace('"', '""') + '"' for term in terms)
+    raw_query = str(q).strip()
+    # Preserve explicit quoted phrases and OR expressions; plain terms remain
+    # an AND query for predictable bounded search.
+    if '"' in raw_query or re.search(r"\sOR\s", raw_query, re.I):
+        fts_query = raw_query
+    else:
+        terms = [term for term in re.findall(r"[^\s]+", raw_query) if term]
+        fts_query = " AND ".join('"' + term.replace('"', '""') + '"' for term in terms)
     filters = ["i.workspace_id = ?", "item_search MATCH ?"]
     params: list = [workspace_id, fts_query]
     if language:
@@ -892,6 +981,15 @@ def search_items(
     if entity_id is not None:
         filters.append("EXISTS (SELECT 1 FROM item_entities ie WHERE ie.item_id = i.id AND ie.entity_id = ?)")
         params.append(entity_id)
+    if latitude is not None or longitude is not None or radius_km is not None:
+        if latitude is None or longitude is None or radius_km is None:
+            raise HTTPException(400, "latitude, longitude, and radius_km must be supplied together")
+        filters.append(
+            "EXISTS (SELECT 1 FROM item_locations il JOIN locations l ON l.id = il.location_id "
+            "WHERE il.item_id = i.id AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL "
+            "AND ((l.latitude - ?) * (l.latitude - ?) + (l.longitude - ?) * (l.longitude - ?)) <= ? * ? )"
+        )
+        params.extend([latitude, latitude, longitude, longitude, radius_km / 111.0, radius_km / 111.0])
     params.append(limit)
     try:
         result_rows = rows(
@@ -915,13 +1013,22 @@ def time_series(workspace_id: int, bucket: str = Query("day", pattern="^(hour|da
         raise HTTPException(404, "Workspace not found")
     formats = {"hour": "%Y-%m-%dT%H", "day": "%Y-%m-%d", "week": "%Y-W%W", "month": "%Y-%m"}
     date_format = formats[bucket]
-    return [dict(row) for row in rows(
+    raw = [dict(row) for row in rows(
         f"""SELECT strftime('{date_format}', COALESCE(published_at, collected_at)) AS bucket,
                    COUNT(*) AS observations, COUNT(DISTINCT source_id) AS sources,
                    COUNT(DISTINCT country) AS countries
             FROM items WHERE workspace_id = ? GROUP BY bucket
             ORDER BY bucket DESC LIMIT ?""", (workspace_id, limit)
     )]
+    raw.reverse()
+    previous = None
+    for point in raw:
+        current = int(point["observations"] or 0)
+        point["delta"] = current - (previous if previous is not None else 0)
+        point["change_percent"] = None if not previous else round((point["delta"] / previous) * 100, 2)
+        point["change_point"] = bool(previous and (current >= previous * 2 or current <= previous / 2))
+        previous = current
+    return list(reversed(raw))
 
 
 @app.get("/api/workspaces/{workspace_id}/analysis/source-comparison")
@@ -972,12 +1079,14 @@ def create_evidence(workspace_id: int, payload: EvidenceCreate) -> dict:
     execute(
         """INSERT OR IGNORE INTO evidence_fragments(
            workspace_id, item_id, quote, locator, evidence_type, locator_type,
-           source_url, page, timestamp_start, timestamp_end, transformation, confidence)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           source_url, page, timestamp_start, timestamp_end, transformation, confidence,
+           evidence_role, origin, model_name, created_by, parent_evidence_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (workspace_id, payload.item_id, payload.quote, payload.locator, payload.evidence_type,
          payload.locator_type, str(payload.source_url) if payload.source_url else None,
          payload.page, payload.timestamp_start, payload.timestamp_end,
-         payload.transformation, payload.confidence),
+         payload.transformation, payload.confidence, payload.evidence_role, payload.origin,
+         payload.model_name, payload.created_by, payload.parent_evidence_id),
     )
     return dict(rows(
         "SELECT * FROM evidence_fragments WHERE workspace_id = ? AND item_id = ? AND quote = ? AND locator = ?",
@@ -1057,6 +1166,22 @@ def list_annotations(workspace_id: int, item_id: int | None = None) -> list[dict
         return service_list_annotations(db, workspace_id, target_type="item", target_id=item_id) if item_id is not None else service_list_annotations(db, workspace_id)
 
 
+@app.get("/api/workspaces/{workspace_id}/verification")
+def verification_workspace(workspace_id: int, claim_id: int | None = None) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    with connect() as db:
+        claims = service_list_claims(db, workspace_id)
+        if claim_id is not None:
+            claims = [claim for claim in claims if claim.id == claim_id]
+        return {
+            "claims": [{**claim.to_dict(), "evidence": service_claim_evidence(db, claim.id)} for claim in claims],
+            "evidence": [dict(row) for row in db.execute("SELECT * FROM evidence_fragments WHERE workspace_id = ? ORDER BY id DESC", (workspace_id,))],
+            "annotations": service_list_annotations(db, workspace_id),
+            "policy": "Statuses summarize explicit evidence links; Synoptic does not assert truth from source count alone.",
+        }
+
+
 @app.get("/api/workspaces/{workspace_id}/graph")
 def workspace_graph(workspace_id: int) -> dict:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
@@ -1069,6 +1194,516 @@ def workspace_graph(workspace_id: int) -> dict:
            WHERE r.workspace_id = ? ORDER BY r.id""", (workspace_id,)
     )]
     return {"entities": entities, "relationships": relationships}
+
+
+WORKFLOW_TYPES = {"follow", "research", "incident", "field", "idea"}
+
+
+def _workflow_or_400(operation, *args):
+    try:
+        with connect() as db:
+            return operation(db, *args)
+    except ValueError as exc:
+        message = str(exc)
+        raise HTTPException(404 if "not found" in message else 400, message) from exc
+
+
+# These explicit routes must be registered before the generic workflow routes
+# below.  Otherwise FastAPI treats a literal segment such as ``commands`` or
+# ``sources.opml`` as a workflow type and never reaches the real endpoint.
+@app.get("/api/workspaces/{workspace_id}/research/packet")
+def research_packet_route(workspace_id: int, q: str = Query(min_length=1, max_length=500), limit: int = Query(10, ge=1, le=25)) -> dict:
+    return research_packet(workspace_id, q, limit)
+
+
+@app.post("/api/workspaces/{workspace_id}/commands")
+def execute_command_route(workspace_id: int, payload: CommandRequest) -> dict:
+    return execute_command(workspace_id, payload)
+
+
+@app.get("/api/workspaces/{workspace_id}/export")
+def export_workspace_route(workspace_id: int) -> JSONResponse:
+    return export_workspace(workspace_id)
+
+
+@app.get("/api/workspaces/{workspace_id}/sources.opml")
+def export_opml_route(workspace_id: int) -> Response:
+    return export_opml(workspace_id)
+
+
+@app.post("/api/workspaces/{workspace_id}/geospatial/locations", status_code=201)
+def create_workspace_location_route(workspace_id: int, payload: dict) -> dict:
+    return create_workspace_location(workspace_id, payload)
+
+
+@app.post("/api/workspaces/{workspace_id}/geospatial/items/{item_id}/link", status_code=201)
+def link_item_location_route(workspace_id: int, item_id: int, payload: dict) -> dict:
+    return link_item_location(workspace_id, item_id, payload)
+
+
+@app.get("/api/workspaces/{workspace_id}/map/markers")
+def map_markers_route(workspace_id: int) -> list[dict]:
+    return map_markers(workspace_id)
+
+
+@app.get("/api/workspaces/{workspace_id}/area-awareness")
+def area_awareness_route(workspace_id: int, latitude: float, longitude: float, radius_km: float = Query(25, ge=0, le=500)) -> dict:
+    return area_awareness(workspace_id, latitude, longitude, radius_km)
+
+
+@app.post("/api/workspaces/{workspace_id}/route-awareness")
+def route_awareness_route(workspace_id: int, payload: dict) -> dict:
+    return route_awareness(workspace_id, payload)
+
+
+def _route_findings(workspace_id: int, waypoints: list[list[float]], radius_km: float) -> list[dict]:
+    markers = map_markers(workspace_id)
+    findings = []
+    for marker in markers:
+        distances = [haversine_km(point, (marker["latitude"], marker["longitude"])) for point in waypoints]
+        if distances and min(distances) <= radius_km:
+            findings.append({**marker, "distance_km": round(min(distances), 3)})
+    return sorted(findings, key=lambda item: item["distance_km"])
+
+
+def _store_route_updates(workspace_id: int, route_id: int, findings: list[dict]) -> None:
+    for finding in findings:
+        execute(
+            "INSERT INTO route_updates(workspace_id, route_id, update_type, severity, summary, item_id, distance_km, observed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                workspace_id,
+                route_id,
+                "source_observation",
+                finding.get("severity", "unknown"),
+                f"Source-backed observation near route: {finding.get('label', 'Unnamed location')}",
+                finding.get("item_id"),
+                finding.get("distance_km"),
+                finding.get("observed_at"),
+            ),
+        )
+
+
+@app.post("/api/workspaces/{workspace_id}/routes/plan", status_code=201)
+def plan_route(workspace_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    try:
+        waypoints = normalize_waypoints(payload.get("waypoints"))
+        route = fetch_route(
+            waypoints,
+            profile=str(payload.get("profile", "driving")),
+            alternatives=bool(payload.get("alternatives", True)),
+        )
+    except RoutingError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    radius_km = float(payload.get("radius_km", 5))
+    if radius_km < 0 or radius_km > 500:
+        raise HTTPException(400, "radius_km must be between 0 and 500")
+    route_points = [[point["latitude"], point["longitude"]] for point in route["waypoints"]]
+    geometry = route["routes"][0].get("geometry", {}).get("coordinates", [])
+    if geometry:
+        route_points = [[float(point[1]), float(point[0])] for point in geometry if len(point) >= 2]
+    findings = _route_findings(workspace_id, route_points, radius_km)
+    route_id = execute(
+        "INSERT INTO planned_routes(workspace_id, name, profile, waypoints, route_json, last_refreshed_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+        (workspace_id, str(payload.get("name", "Untitled route"))[:160], route["profile"], json.dumps(route["waypoints"]), json.dumps(route, ensure_ascii=False)),
+    )
+    _store_route_updates(workspace_id, route_id, findings)
+    stored = dict(rows("SELECT * FROM planned_routes WHERE id = ?", (route_id,))[0])
+    stored["route"] = route
+    stored["awareness"] = {"radius_km": radius_km, "findings": findings}
+    return stored
+
+
+@app.get("/api/workspaces/{workspace_id}/routes")
+def list_planned_routes(workspace_id: int) -> list[dict]:
+    result = []
+    for row in rows("SELECT * FROM planned_routes WHERE workspace_id = ? AND status != 'archived' ORDER BY updated_at DESC, id DESC", (workspace_id,)):
+        item = dict(row)
+        item["route"] = json.loads(item.pop("route_json", "{}"))
+        item["waypoints"] = json.loads(item["waypoints"])
+        result.append(item)
+    return result
+
+
+@app.get("/api/workspaces/{workspace_id}/routes/{route_id}")
+def get_planned_route(workspace_id: int, route_id: int) -> dict:
+    found = rows("SELECT * FROM planned_routes WHERE id = ? AND workspace_id = ?", (route_id, workspace_id))
+    if not found:
+        raise HTTPException(404, "Route not found")
+    item = dict(found[0])
+    item["route"] = json.loads(item.pop("route_json", "{}"))
+    item["waypoints"] = json.loads(item["waypoints"])
+    item["updates"] = [dict(row) for row in rows("SELECT * FROM route_updates WHERE route_id = ? ORDER BY created_at DESC, id DESC", (route_id,))]
+    return item
+
+
+@app.post("/api/workspaces/{workspace_id}/routes/{route_id}/refresh")
+def refresh_planned_route(workspace_id: int, route_id: int) -> dict:
+    found = rows("SELECT * FROM planned_routes WHERE id = ? AND workspace_id = ?", (route_id, workspace_id))
+    if not found:
+        raise HTTPException(404, "Route not found")
+    stored = found[0]
+    try:
+        route = fetch_route(json.loads(stored["waypoints"]), profile=stored["profile"], alternatives=True)
+    except RoutingError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    execute("UPDATE planned_routes SET route_json = ?, last_refreshed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?", (json.dumps(route, ensure_ascii=False), route_id, workspace_id))
+    geometry = route["routes"][0].get("geometry", {}).get("coordinates", [])
+    route_points = [[float(point[1]), float(point[0])] for point in geometry if len(point) >= 2] or [[point["latitude"], point["longitude"]] for point in route["waypoints"]]
+    findings = _route_findings(workspace_id, route_points, 5)
+    _store_route_updates(workspace_id, route_id, findings)
+    return {"route_id": route_id, "route": route, "awareness": {"radius_km": 5, "findings": findings}, "refreshed": True}
+
+
+@app.get("/api/workspaces/{workspace_id}/routes/{route_id}/awareness")
+def planned_route_awareness(workspace_id: int, route_id: int, radius_km: float = Query(5, ge=0, le=500)) -> dict:
+    found = rows("SELECT * FROM planned_routes WHERE id = ? AND workspace_id = ?", (route_id, workspace_id))
+    if not found:
+        raise HTTPException(404, "Route not found")
+    route = json.loads(found[0]["route_json"] or "{}")
+    geometry = (route.get("routes") or [{}])[0].get("geometry", {}).get("coordinates", [])
+    waypoints = [[float(point[1]), float(point[0])] for point in geometry if len(point) >= 2]
+    if not waypoints:
+        waypoints = [[point["latitude"], point["longitude"]] for point in json.loads(found[0]["waypoints"])]
+    findings = _route_findings(workspace_id, waypoints, radius_km)
+    _store_route_updates(workspace_id, route_id, findings)
+    return {"route_id": route_id, "radius_km": radius_km, "findings": findings, "last_refreshed_at": found[0]["last_refreshed_at"]}
+
+
+@app.post("/api/workspaces/{workspace_id}/webhooks/{source_id}", status_code=201)
+def receive_webhook(workspace_id: int, source_id: int, payload: dict, event_name: str | None = None) -> dict:
+    source_rows = rows("SELECT * FROM sources WHERE id = ? AND workspace_id = ?", (source_id, workspace_id))
+    if not source_rows:
+        raise HTTPException(404, "Webhook source not found")
+    item = normalize_webhook(payload, source_url=source_rows[0]["url"], event_name=event_name)
+    with connect() as db:
+        cursor = db.execute("INSERT OR IGNORE INTO items(workspace_id, source_id, title, url, summary, published_at, content_hash, matched_topics, observation_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'event')", (workspace_id, source_id, item.title, item.url, item.summary, item.published_at, item.content_hash, ""))
+        item_id = db.execute("SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?", (workspace_id, item.content_hash)).fetchone()[0]
+        db.execute("INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, '', NULL, NULL, NULL)", (item_id, item.title, item.summary))
+    return {"item_id": item_id, "created": bool(cursor.rowcount > 0), "title": item.title}
+
+
+@app.post("/api/media/keyframes")
+def media_keyframes(payload: dict) -> list[dict]:
+    try:
+        return extract_keyframes(payload["path"], interval_seconds=int(payload.get("interval_seconds", 30)), limit=int(payload.get("limit", 20)))
+    except (KeyError, ValueError, OSError, MediaToolError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/media/transcribe")
+def media_transcribe(payload: dict) -> dict:
+    try:
+        return transcribe_audio(payload["path"], model_name=str(payload.get("model", "small")))
+    except (KeyError, ValueError, OSError, MediaToolError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/evidence/image-region")
+def image_region(payload: dict) -> dict:
+    try:
+        return image_region_evidence(text=str(payload["text"]), region=payload["region"], source=str(payload["source"]), confidence=float(payload.get("confidence", 1.0)))
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.patch("/api/workspaces/{workspace_id}/{workflow_type}/{workflow_id}")
+def update_workflow_status(workspace_id: int, workflow_type: str, workflow_id: int, payload: dict) -> dict:
+    if workflow_type not in WORKFLOW_TYPES:
+        raise HTTPException(404, "Unknown workflow type")
+    try:
+        with connect() as db:
+            return set_workflow_status(db, workspace_id, workflow_type, workflow_id, str(payload.get("status", "")))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/workspaces/{workspace_id}/follow/{follow_id}/rules", status_code=201)
+def create_follow_rule(workspace_id: int, follow_id: int, payload: dict) -> dict:
+    include = payload.get("include_terms", payload.get("keywords", [])) or []
+    exclude = payload.get("exclude_terms", []) or []
+    if not isinstance(include, list) or not isinstance(exclude, list):
+        raise HTTPException(400, "include_terms and exclude_terms must be lists")
+    if not rows("SELECT id FROM follows WHERE id = ? AND workspace_id = ?", (follow_id, workspace_id)):
+        raise HTTPException(404, "Follow not found")
+    execute("INSERT OR REPLACE INTO follow_rules(workspace_id, follow_id, include_terms, exclude_terms, alert_policy, retention_days, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)", (workspace_id, follow_id, json.dumps(include), json.dumps(exclude), json.dumps(payload.get("alert_policy", {})), payload.get("retention_days"), int(payload.get("enabled", True))))
+    return dict(rows("SELECT * FROM follow_rules WHERE follow_id = ?", (follow_id,))[0])
+
+
+@app.post("/api/workspaces/{workspace_id}/follow/{follow_id}/evaluate")
+def evaluate_follow_api(workspace_id: int, follow_id: int) -> dict:
+    try:
+        with connect() as db:
+            return {"alerts": evaluate_follow(db, workspace_id, follow_id)}
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/workspaces/{workspace_id}/alerts")
+def list_workflow_alerts(workspace_id: int, status: str = "new") -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM workflow_alerts WHERE workspace_id = ? AND status = ? ORDER BY created_at DESC", (workspace_id, status))]
+
+
+@app.post("/api/workspaces/{workspace_id}/alerts/{alert_id}/acknowledge")
+def acknowledge_alert(workspace_id: int, alert_id: int) -> dict:
+    execute("UPDATE workflow_alerts SET status = 'acknowledged', acknowledged_at = CURRENT_TIMESTAMP WHERE id = ? AND workspace_id = ?", (alert_id, workspace_id))
+    found = rows("SELECT * FROM workflow_alerts WHERE id = ? AND workspace_id = ?", (alert_id, workspace_id))
+    if not found: raise HTTPException(404, "Alert not found")
+    return dict(found[0])
+
+
+@app.post("/api/workspaces/{workspace_id}/research/{research_id}/hypotheses", status_code=201)
+def create_hypothesis(workspace_id: int, research_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM research_projects WHERE id = ? AND workspace_id = ?", (research_id, workspace_id)):
+        raise HTTPException(404, "Research project not found")
+    if not str(payload.get("statement", "")).strip(): raise HTTPException(400, "statement is required")
+    hypothesis_id = execute("INSERT INTO research_hypotheses(workspace_id, research_id, statement, status, confidence, notes) VALUES (?, ?, ?, ?, ?, ?)", (workspace_id, research_id, payload["statement"].strip(), payload.get("status", "open"), payload.get("confidence"), payload.get("notes", "")))
+    return dict(rows("SELECT * FROM research_hypotheses WHERE id = ?", (hypothesis_id,))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/research/{research_id}/hypotheses")
+def list_hypotheses(workspace_id: int, research_id: int) -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM research_hypotheses WHERE workspace_id = ? AND research_id = ? ORDER BY id DESC", (workspace_id, research_id))]
+
+
+@app.post("/api/workspaces/{workspace_id}/incident/{incident_id}/events", status_code=201)
+def create_incident_event(workspace_id: int, incident_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM incidents WHERE id = ? AND workspace_id = ?", (incident_id, workspace_id)):
+        raise HTTPException(404, "Incident not found")
+    summary = str(payload.get("summary", "")).strip()
+    if not summary: raise HTTPException(400, "summary is required")
+    event_id = execute("INSERT INTO incident_events(workspace_id, incident_id, item_id, event_time, event_type, summary, source_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (workspace_id, incident_id, payload.get("item_id"), payload.get("event_time"), payload.get("event_type", "observation"), summary, payload.get("source_id")))
+    return dict(rows("SELECT * FROM incident_events WHERE id = ?", (event_id,))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/incident/{incident_id}/chronology")
+def incident_chronology(workspace_id: int, incident_id: int) -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM incident_events WHERE workspace_id = ? AND incident_id = ? ORDER BY COALESCE(event_time, created_at), id", (workspace_id, incident_id))]
+
+
+@app.post("/api/workspaces/{workspace_id}/field/{field_id}/reports", status_code=201)
+def create_field_report(workspace_id: int, field_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM field_tracks WHERE id = ? AND workspace_id = ?", (field_id, workspace_id)):
+        raise HTTPException(404, "Field track not found")
+    title = str(payload.get("title", "")).strip()
+    if not title: raise HTTPException(400, "title is required")
+    report_id = execute("INSERT INTO field_reports(workspace_id, field_id, title, body, latitude, longitude, observed_at, status, evidence_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (workspace_id, field_id, title, payload.get("body", ""), payload.get("latitude"), payload.get("longitude"), payload.get("observed_at"), payload.get("status", "queued"), payload.get("evidence_id")))
+    return dict(rows("SELECT * FROM field_reports WHERE id = ?", (report_id,))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/field/{field_id}/reports")
+def list_field_reports(workspace_id: int, field_id: int) -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM field_reports WHERE workspace_id = ? AND field_id = ? ORDER BY created_at DESC", (workspace_id, field_id))]
+
+
+@app.post("/api/workspaces/{workspace_id}/offline/queue", status_code=201)
+def queue_offline_operation(workspace_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)): raise HTTPException(404, "Workspace not found")
+    operation = str(payload.get("operation", "")).strip()
+    if not operation: raise HTTPException(400, "operation is required")
+    queue_id = execute("INSERT INTO offline_queue(workspace_id, operation, payload) VALUES (?, ?, ?)", (workspace_id, operation, json.dumps(payload.get("payload", {}), ensure_ascii=False)))
+    return dict(rows("SELECT * FROM offline_queue WHERE id = ?", (queue_id,))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/offline/queue")
+def list_offline_operations(workspace_id: int, status: str = "queued") -> list[dict]:
+    return [dict(row) for row in rows("SELECT * FROM offline_queue WHERE workspace_id = ? AND status = ? ORDER BY id", (workspace_id, status))]
+
+
+@app.post("/api/workspaces/{workspace_id}/items/{item_id}/relations", status_code=201)
+def create_item_relation(workspace_id: int, item_id: int, payload: dict) -> dict:
+    related_id = int(payload.get("related_item_id", 0))
+    relation_type = str(payload.get("relation_type", "supersedes")).strip()
+    if not rows("SELECT id FROM items WHERE id = ? AND workspace_id = ?", (item_id, workspace_id)) or not rows("SELECT id FROM items WHERE id = ? AND workspace_id = ?", (related_id, workspace_id)):
+        raise HTTPException(404, "Both items must belong to the workspace")
+    if item_id == related_id:
+        raise HTTPException(400, "An item cannot relate to itself")
+    execute("INSERT OR IGNORE INTO item_relations(workspace_id, item_id, related_item_id, relation_type, confidence, rationale) VALUES (?, ?, ?, ?, ?, ?)", (workspace_id, item_id, related_id, relation_type, float(payload.get("confidence", 1.0)), str(payload.get("rationale", ""))))
+    return dict(rows("SELECT * FROM item_relations WHERE workspace_id = ? AND item_id = ? AND related_item_id = ? AND relation_type = ?", (workspace_id, item_id, related_id, relation_type))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/items/{item_id}/relations")
+def list_item_relations(workspace_id: int, item_id: int) -> list[dict]:
+    if not rows("SELECT id FROM items WHERE id = ? AND workspace_id = ?", (item_id, workspace_id)):
+        raise HTTPException(404, "Item not found")
+    return [dict(row) for row in rows("SELECT * FROM item_relations WHERE workspace_id = ? AND (item_id = ? OR related_item_id = ?) ORDER BY created_at DESC", (workspace_id, item_id, item_id))]
+
+
+@app.get("/api/workspaces/{workspace_id}/research/report")
+def cited_research_report(workspace_id: int, q: str = Query(min_length=1, max_length=500), limit: int = Query(25, ge=1, le=100)) -> dict:
+    packet = research_packet(workspace_id, q, limit)
+    item_ids = [item["id"] for item in packet["observations"]]
+    claims = verification_workspace(workspace_id)["claims"]
+    return {
+        "title": f"Synoptic research report: {q}",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "question": q,
+        "observations": packet["observations"],
+        "evidence": packet["evidence"],
+        "claims": claims,
+        "citations": [{"item_id": item_id, "citation": f"[{index}]", "url": next((item["url"] for item in packet["observations"] if item["id"] == item_id), None)} for index, item_id in enumerate(item_ids, start=1)],
+        "policy": "This report is a deterministic evidence packet. It does not add unsupported conclusions.",
+    }
+
+
+@app.post("/api/workspaces/{workspace_id}/{workflow_type}", status_code=201)
+def create_workflow_api(workspace_id: int, workflow_type: str, payload: WorkflowCreate) -> dict:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    data = payload.model_dump(exclude_none=True)
+    data.update(data.pop("config", {}))
+    return _workflow_or_400(create_workflow, workspace_id, workflow_type, data)
+
+
+@app.get("/api/workspaces/{workspace_id}/{workflow_type}")
+def list_workflow_api(workspace_id: int, workflow_type: str) -> list[dict]:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    return _workflow_or_400(list_workflows, workspace_id, workflow_type)
+
+
+@app.get("/api/workspaces/{workspace_id}/{workflow_type}/{workflow_id}")
+def get_workflow_api(workspace_id: int, workflow_type: str, workflow_id: int) -> dict:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    result = _workflow_or_400(get_workflow, workflow_type, workflow_id)
+    if result.get("workspace_id") != workspace_id: raise HTTPException(404, "Workflow not found")
+    return result
+
+
+@app.post("/api/workspaces/{workspace_id}/{workflow_type}/{workflow_id}/links", status_code=201)
+def link_workflow_api(workspace_id: int, workflow_type: str, workflow_id: int, payload: WorkflowLinkCreate) -> dict:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    return _workflow_or_400(link_workflow, workspace_id, workflow_type, workflow_id, payload.target_type, payload.target_id, payload.relation, payload.note)
+
+
+@app.post("/api/workspaces/{workspace_id}/{workflow_type}/{workflow_id}/tasks", status_code=201)
+def task_workflow_api(workspace_id: int, workflow_type: str, workflow_id: int, payload: WorkflowTaskCreate) -> dict:
+    if workflow_type not in WORKFLOW_TYPES: raise HTTPException(404, "Unknown workflow type")
+    return _workflow_or_400(add_task, workspace_id, workflow_type, workflow_id, payload.title, payload.description, payload.due_at)
+
+
+@app.get("/api/geospatial/extract")
+def geospatial_extract(text: str = Query(min_length=1, max_length=20_000), source: str = "text") -> list[dict]:
+    return [location.to_dict() for location in extract_locations(text, source=source)]
+
+
+@app.post("/api/geospatial/geocode")
+def geospatial_geocode(payload: dict) -> list[dict]:
+    try:
+        return geocode(str(payload.get("query", "")), country_codes=payload.get("country_codes"), limit=int(payload.get("limit", 5)))
+    except GeocodingError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.post("/api/workspaces/{workspace_id}/geospatial/locations/{location_id}/resolve")
+def resolve_workspace_location(workspace_id: int, location_id: int, payload: dict) -> dict:
+    found = rows("SELECT * FROM locations WHERE id = ? AND workspace_id = ?", (location_id, workspace_id))
+    if not found:
+        raise HTTPException(404, "Location not found")
+    candidate = payload.get("candidate") if isinstance(payload.get("candidate"), dict) else payload
+    try:
+        latitude, longitude = validate_coordinates(candidate.get("latitude"), candidate.get("longitude"))
+    except (AttributeError, ValueError, TypeError) as exc:
+        raise HTTPException(400, "candidate latitude and longitude are required and must be valid") from exc
+    evidence_id = payload.get("evidence_id")
+    verified = bool(payload.get("verified", False))
+    if verified:
+        if evidence_id is None or not rows("SELECT id FROM evidence_fragments WHERE id = ? AND workspace_id = ?", (evidence_id, workspace_id)):
+            raise HTTPException(400, "verified resolution requires workspace evidence_id")
+    provenance = candidate.get("provider", "user")
+    execute(
+        "UPDATE locations SET latitude = ?, longitude = ?, provenance = ?, confidence = ?, resolution_status = ?, verified = ? WHERE id = ? AND workspace_id = ?",
+        (latitude, longitude, str(provenance), float(payload.get("confidence", candidate.get("importance") or 0.6)), "verified" if verified else "candidate", int(verified), location_id, workspace_id),
+    )
+    if evidence_id:
+        execute("UPDATE item_locations SET evidence_id = ? WHERE location_id = ? AND item_id IN (SELECT id FROM items WHERE workspace_id = ?)", (evidence_id, location_id, workspace_id))
+    return dict(rows("SELECT * FROM locations WHERE id = ?", (location_id,))[0])
+
+
+@app.post("/api/geospatial/normalize")
+def geospatial_normalize(payload: dict) -> dict:
+    try:
+        normalized = dict(payload)
+        normalized.setdefault("source", "record")
+        return normalize_location(normalized)
+    except ValueError as exc: raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/geospatial/distance")
+def geospatial_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> dict:
+    try: return {"kilometers": round(haversine_km((lat1, lon1), (lat2, lon2)), 3)}
+    except ValueError as exc: raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/workspaces/{workspace_id}/geospatial/locations", status_code=201)
+def create_workspace_location(workspace_id: int, payload: dict) -> dict:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    try:
+        normalized = normalize_location(payload)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    label = str(normalized.get("label") or normalized.get("name") or "Unnamed location").strip()
+    location_id = execute(
+        "INSERT OR IGNORE INTO locations(workspace_id, label, kind, country_code, region_code, latitude, longitude, provenance, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (workspace_id, label, normalized.get("kind", "mentioned"), normalized.get("country_code"), normalized.get("region_code"), normalized.get("latitude"), normalized.get("longitude"), normalized.get("source", "explicit"), float(normalized.get("confidence", 1.0))),
+    )
+    stored = rows("SELECT * FROM locations WHERE workspace_id = ? AND label = ? AND latitude IS ? AND longitude IS ? ORDER BY id DESC LIMIT 1", (workspace_id, label, normalized.get("latitude"), normalized.get("longitude")))
+    return dict(stored[0]) if stored else {"id": location_id, "workspace_id": workspace_id, "label": label}
+
+
+@app.post("/api/workspaces/{workspace_id}/geospatial/items/{item_id}/link", status_code=201)
+def link_item_location(workspace_id: int, item_id: int, payload: dict) -> dict:
+    location_id = int(payload.get("location_id", 0))
+    if not rows("SELECT id FROM items WHERE id = ? AND workspace_id = ?", (item_id, workspace_id)):
+        raise HTTPException(404, "Item not found")
+    if not rows("SELECT id FROM locations WHERE id = ? AND workspace_id = ?", (location_id, workspace_id)):
+        raise HTTPException(404, "Location not found")
+    execute("INSERT OR IGNORE INTO item_locations(item_id, location_id, relation, evidence_id) VALUES (?, ?, ?, ?)", (item_id, location_id, payload.get("relation", "mentioned"), payload.get("evidence_id")))
+    return dict(rows("SELECT * FROM item_locations WHERE item_id = ? AND location_id = ? AND relation = ?", (item_id, location_id, payload.get("relation", "mentioned")))[0])
+
+
+@app.get("/api/workspaces/{workspace_id}/map/markers")
+def map_markers(workspace_id: int) -> list[dict]:
+    return [dict(row) for row in rows(
+        """SELECT l.*, COUNT(DISTINCT il.item_id) AS item_count,
+                  GROUP_CONCAT(DISTINCT ao.observation_type) AS observation_types
+           FROM locations l LEFT JOIN item_locations il ON il.location_id = l.id
+           LEFT JOIN area_observations ao ON ao.location_id = l.id
+           WHERE l.workspace_id = ? AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL
+           GROUP BY l.id ORDER BY l.created_at DESC""", (workspace_id,)
+    )]
+
+
+@app.get("/api/workspaces/{workspace_id}/area-awareness")
+def area_awareness(workspace_id: int, latitude: float, longitude: float, radius_km: float = Query(25, ge=0, le=500)) -> dict:
+    markers = map_markers(workspace_id)
+    nearby = []
+    for marker in markers:
+        distance = haversine_km((latitude, longitude), (marker["latitude"], marker["longitude"]))
+        if distance <= radius_km:
+            nearby.append({**marker, "distance_km": round(distance, 3)})
+    return {"center": {"latitude": latitude, "longitude": longitude}, "radius_km": radius_km, "markers": sorted(nearby, key=lambda marker: marker["distance_km"])}
+
+
+@app.post("/api/workspaces/{workspace_id}/route-awareness")
+def route_awareness(workspace_id: int, payload: dict) -> dict:
+    waypoints = payload.get("waypoints") or []
+    if not isinstance(waypoints, list) or not waypoints:
+        raise HTTPException(400, "waypoints must be a non-empty list of [latitude, longitude] pairs")
+    radius_km = float(payload.get("radius_km", 25))
+    if radius_km < 0 or radius_km > 500:
+        raise HTTPException(400, "radius_km must be between 0 and 500")
+    for point in waypoints:
+        if not isinstance(point, (list, tuple)) or len(point) != 2:
+            raise HTTPException(400, "each waypoint must be [latitude, longitude]")
+    markers = map_markers(workspace_id)
+    findings = []
+    for marker in markers:
+        distances = [haversine_km(point, (marker["latitude"], marker["longitude"])) for point in waypoints]
+        if min(distances) <= radius_km:
+            findings.append({**marker, "distance_km": round(min(distances), 3)})
+    route_id = execute("INSERT INTO route_queries(workspace_id, waypoints, radius_km, result_count) VALUES (?, ?, ?, ?)", (workspace_id, json.dumps(waypoints), radius_km, len(findings)))
+    return {"route_query_id": route_id, "waypoints": waypoints, "radius_km": radius_km, "findings": sorted(findings, key=lambda item: item["distance_km"]), "limitation": "This reports indexed source-backed observations near supplied waypoints; it does not calculate a navigable route or assert safety."}
 
 
 @app.post("/api/workspaces/{workspace_id}/research/questions", status_code=201)
@@ -1088,7 +1723,11 @@ def research_packet(
     q: str = Query(min_length=1, max_length=500),
     limit: int = Query(10, ge=1, le=25),
 ) -> dict:
-    results = search_items(workspace_id, q=q, limit=limit)
+    # This route is also called by the command/test layer as a normal Python
+    # function.  FastAPI's Query sentinel is only resolved during HTTP
+    # dispatch, so normalize the default before passing it to search_items.
+    limit_value = limit if isinstance(limit, int) else 10
+    results = search_items(workspace_id, q=q, limit=limit_value)
     item_ids = [item.id for item in results]
     evidence: list[dict] = []
     if item_ids:
@@ -1098,6 +1737,7 @@ def research_packet(
             tuple([workspace_id, *item_ids]),
         )]
     return {
+        "workspace_id": workspace_id,
         "question": q,
         "observations": [item.model_dump() for item in results],
         "evidence": evidence,
@@ -1254,6 +1894,7 @@ async def import_file(workspace_id: int, file: UploadFile = File(...)) -> dict:
                 db.execute("INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)", (item_id, item.title, item.summary, "\n".join(matched), None, None, None))
                 db.execute("INSERT INTO provenance_records(workspace_id, item_id, raw_observation_id, transformation) VALUES (?, ?, ?, ?)", (workspace_id, item_id, raw_id, "local_file_normalisation"))
                 _persist_parser_location(db, workspace_id, item_id, item)
+                _persist_extracted_locations(db, workspace_id, item_id, item.title, item.summary, item.url)
     return {"filename": filename, "source_id": source_id, "items": len(source_items), "inserted": inserted, "metadata": metadata}
 
 

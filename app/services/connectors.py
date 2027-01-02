@@ -6,6 +6,7 @@ storage, matching, and provenance; connectors only fetch and normalise data.
 
 import json
 from dataclasses import dataclass
+import httpx
 from urllib.parse import parse_qs, urlparse
 
 from app.services.rss import FeedItem, fetch_feed, fetch_gdelt_events
@@ -14,6 +15,8 @@ from app.services.public_data import PublicDataConfigurationError, fetch_gdacs, 
 from app.services.universal import fetch_universal
 from app.services.local_files import ingest_local_file
 from app.services.media import fetch_media
+from app.services.documents import normalize_document
+from app.services.extended_ingestion import fetch_repository_events, normalize_telemetry
 from app.services.network_policy import validate_public_http_url
 
 
@@ -67,6 +70,19 @@ def collect_source(source, *, feed_fetcher=fetch_feed, gdelt_fetcher=fetch_gdelt
     if kind == "file":
         items, metadata = ingest_local_file(source["url"].removeprefix("file://"))
         return ConnectorResult(items, raw_payload=json.dumps({"metadata": metadata, "items": [item.__dict__ for item in items]}, ensure_ascii=False))
+    if kind == "repository":
+        items, raw_payload = fetch_repository_events(source["url"])
+        return ConnectorResult(items, raw_payload=raw_payload)
+    if kind == "calendar":
+        response = httpx.get(source["url"], timeout=20, headers={"User-Agent": "Synoptic/0.1"})
+        response.raise_for_status()
+        items = normalize_document(response.content, filename="calendar.ics", source_url=source["url"], kind="ics")
+        return ConnectorResult(items, raw_payload=response.text)
+    if kind == "telemetry":
+        response = httpx.get(source["url"], timeout=20, headers={"Accept": "application/json", "User-Agent": "Synoptic/0.1"})
+        response.raise_for_status()
+        payload = response.json()
+        return ConnectorResult(normalize_telemetry(payload, source_url=source["url"]), raw_payload=response.text)
     response = feed_fetcher(
         source["url"],
         etag=source["etag"],

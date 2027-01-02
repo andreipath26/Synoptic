@@ -26,7 +26,7 @@ class Workspace(BaseModel):
 class SourceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     url: HttpUrl
-    kind: Literal["rss", "atom", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "weather", "json_api", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "file"] = "rss"
+    kind: Literal["rss", "atom", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "weather", "json_api", "repository", "webhook", "calendar", "telemetry", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "xlsx", "pptx", "zip", "file"] = "rss"
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
@@ -45,7 +45,7 @@ class SourceCreate(BaseModel):
 class SourceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     url: HttpUrl | None = None
-    kind: Literal["rss", "atom", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "weather", "json_api", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "file"] | None = None
+    kind: Literal["rss", "atom", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "weather", "json_api", "repository", "webhook", "calendar", "telemetry", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "xlsx", "pptx", "zip", "file"] | None = None
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] | None = None
     languages: list[str] | None = None
@@ -127,6 +127,11 @@ class EvidenceCreate(BaseModel):
     timestamp_end: float | None = Field(default=None, ge=0)
     transformation: str = Field(default="direct_observation", max_length=120)
     confidence: float = Field(default=1.0, ge=0, le=1)
+    evidence_role: Literal["observation", "extraction", "inference", "model_output", "user_note"] = "observation"
+    origin: Literal["source", "parser", "model", "user", "derived"] = "source"
+    model_name: str | None = Field(default=None, max_length=160)
+    created_by: str | None = Field(default=None, max_length=160)
+    parent_evidence_id: int | None = None
 
 
 class ClaimCreate(BaseModel):
@@ -144,6 +149,31 @@ class AnnotationCreate(BaseModel):
     annotation_type: str = Field(default="note", max_length=60)
     target_type: str = Field(default="item", max_length=30)
     target_id: int
+
+
+class WorkflowCreate(BaseModel):
+    name: str | None = Field(default=None, max_length=160)
+    title: str | None = Field(default=None, max_length=160)
+    description: str = Field(default="", max_length=20_000)
+    status: str | None = Field(default=None, max_length=40)
+    scope: str = Field(default="", max_length=5_000)
+    started_at: str | None = None
+    ended_at: str | None = None
+    current_assessment: str = Field(default="", max_length=20_000)
+    config: dict = Field(default_factory=dict)
+
+
+class WorkflowLinkCreate(BaseModel):
+    target_type: str = Field(max_length=40)
+    target_id: int
+    relation: str = Field(default="related", max_length=80)
+    note: str = Field(default="", max_length=5_000)
+
+
+class WorkflowTaskCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    description: str = Field(default="", max_length=10_000)
+    due_at: str | None = None
 
 
 class ResearchQuestionCreate(BaseModel):

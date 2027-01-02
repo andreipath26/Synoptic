@@ -1,7 +1,14 @@
+import os
+import tempfile
 import threading
 import time
 from unittest.mock import patch
 
+database_file = tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False)
+database_file.close()
+os.environ["SYNOPTIC_DATABASE"] = database_file.name
+os.environ["SYNOPTIC_AUTO_INGEST"] = "0"
+os.environ["SYNOPTIC_SCHEDULER_ENABLED"] = "0"
 from fastapi.testclient import TestClient
 import httpx
 
@@ -117,6 +124,22 @@ def test_search_filters_evidence_and_analysis_summaries() -> None:
         assert comparison[0]["observations"] == 2
         series = client.get(f"/api/workspaces/{workspace['id']}/analysis/time-series", params={"bucket": "day"}).json()
         assert len(series) == 2
+
+
+def test_workflow_and_geospatial_api_batch() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Workflow API"}).json()
+        follow = client.post(f"/api/workspaces/{workspace['id']}/follow", json={"name": "Track floods", "scope": "warnings", "config": {"topics": ["flood"]}})
+        assert follow.status_code == 201, follow.text
+        assert follow.json()["config"]["topics"] == ["flood"]
+        task = client.post(f"/api/workspaces/{workspace['id']}/follow/{follow.json()['id']}/tasks", json={"title": "Review latest alert"})
+        assert task.status_code == 201
+        assert client.get(f"/api/workspaces/{workspace['id']}/follow").json()[0]["tasks"][0]["title"] == "Review latest alert"
+        locations = client.get("/api/geospatial/extract", params={"text": "Observed in Iraq at 33.3152,44.3661", "source": "report"}).json()
+        assert any(location["country_code"] == "IQ" for location in locations)
+        assert any(location["latitude"] == 33.3152 for location in locations)
+        distance = client.get("/api/geospatial/distance", params={"lat1": 0, "lon1": 0, "lat2": 0, "lon2": 1}).json()
+        assert 110 < distance["kilometers"] < 112
 
 
 def test_default_workspace_and_feed_discovery() -> None:

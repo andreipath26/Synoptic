@@ -221,4 +221,3 @@ def fetch_json_records(url: str, *, records_path: str = "data", request_get: Cal
         published = record.get("published_at") or record.get("published") or record.get("date") or record.get("updated")
         items.append(PublicObservation("json_api", str(title), str(item_url), str(summary), published, properties=record))
     return PublicDataResult("json_api", items, raw_payload=json.dumps(payload, ensure_ascii=False))
-

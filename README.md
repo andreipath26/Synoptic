@@ -711,6 +711,7 @@ Synoptic is successful when a new user can:
 ## Documentation
 
 - [BRAINSTORMING.md](BRAINSTORMING.md) — complete product concept, competitive direction, architecture, and roadmap.
+- [ANDROID_SELF_CONTAINED.md](ANDROID_SELF_CONTAINED.md) — standalone Android implementation requirements; server connectivity is optional.
 - [SOURCE_MODEL.md](SOURCE_MODEL.md) — modality-neutral source model, including video, audio, images, documents, APIs, and live sources.
 - [RESEARCH_AND_TRACKING.md](RESEARCH_AND_TRACKING.md) — follow mode, research mode, incident mode, field mode, idea mode, evidence, and research workflows.
 
@@ -793,6 +794,8 @@ The goal is a durable, inspectable, free-first information system—not a demo f
 - [WHISTLEBLOWING.md](WHISTLEBLOWING.md) — secure whistleblowing and tip-line mode.
 
 - [PLATFORM_COMPLETION_SPEC.md](PLATFORM_COMPLETION_SPEC.md) — universal search, multilingual support, geospatial and time-series analysis, APIs, mobile capture, governance, observability, recovery, accessibility, abuse prevention, packaging, and completion order.
+
+- [LIVE_SPATIAL_PLANNING_AND_ROUTING.md](LIVE_SPATIAL_PLANNING_AND_ROUTING.md) — structured spatial translation, free routing backends, route-aware overlays, live updates, field operations, and safety boundaries.
 
 - [OSINT_CAPABILITIES.md](OSINT_CAPABILITIES.md) — public-source collection, entity research, infrastructure OSINT, geospatial and media analysis, verification, timelines, and OSINT case management.
 

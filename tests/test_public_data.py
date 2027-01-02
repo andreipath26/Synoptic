@@ -24,10 +24,6 @@ def test_json_connector_accepts_common_api_envelopes() -> None:
             request_get=lambda *args, _payload=payload, **kwargs: Response(_payload),
         )
         assert len(result.items) == 1
-
-
-
-
 def test_reliefweb_requires_explicit_appname_and_uses_it() -> None:
     class ReliefResponse(Response):
         pass
