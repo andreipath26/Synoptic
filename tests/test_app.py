@@ -548,3 +548,39 @@ def test_google_news_rss_source_is_keyless_and_localised() -> None:
         assert source["refresh_interval_minutes"] == 30
 
 
+
+
+def test_duplicate_content_preserves_independent_source_provenance() -> None:
+    from app.db import rows
+
+    with TestClient(app) as client:
+        workspace_id = client.post("/api/workspaces", json={"name": "Duplicate provenance"}).json()["id"]
+        first = client.post(
+            f"/api/workspaces/{workspace_id}/sources",
+            json={"name": "First source", "url": "https://example.test/first.xml"},
+        ).json()
+        second = client.post(
+            f"/api/workspaces/{workspace_id}/sources",
+            json={"name": "Second source", "url": "https://example.test/second.xml"},
+        ).json()
+        result = type(
+            "Result",
+            (),
+            {
+                "items": [FeedItem("Same observation", "https://example.test/item", "Same text", None, "same-hash")],
+                "etag": None,
+                "last_modified": None,
+                "raw_payload": "{}",
+            },
+        )()
+        with patch("app.main.collect_source", return_value=result):
+            assert client.post(f"/api/workspaces/{workspace_id}/ingest").status_code == 200
+        with patch("app.main.collect_source", return_value=result):
+            assert client.post(f"/api/workspaces/{workspace_id}/ingest").status_code == 200
+        item = client.get(f"/api/workspaces/{workspace_id}/items").json()[0]
+        provenance = rows(
+            "SELECT raw_observation_id FROM provenance_records WHERE workspace_id = ? AND item_id = ?",
+            (workspace_id, item["id"]),
+        )
+        assert len(provenance) == 2
+        assert first["id"] != second["id"]
