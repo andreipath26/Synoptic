@@ -237,3 +237,94 @@ Before a completed phase releases the lock, record:
 - known limitations and explicit out-of-scope decisions;
 - evidence that no in-scope work remains;
 - the single next phase that may begin.
+
+## Phase 0 reconciliation audit — 2027-01-02
+
+This is the latest authoritative baseline after auditing the complete repository tree through the GitHub API: 84 tracked files, 26 Markdown documents, 20 backend service modules, 46 API routes, 21 database tables/virtual tables, 16 test files, frontend source, packaging, Docker, Compose, and CI.
+
+### Verified implementation inventory
+
+Implemented foundations:
+
+- FastAPI application lifecycle and 46 real routes.
+- SQLite persistence with 21 tables/virtual tables.
+- Workspace and source CRUD.
+- RSS/Atom, GDELT, basic webpages, selected public-data connectors, Google News RSS generation.
+- Universal JSON, CSV, XML, CAP, sitemap, text, and Markdown normalization.
+- Local file import, raw observations, hashes, provenance, retries, locks, scheduler, health history, and ingestion runs.
+- Basic PDF, DOCX, ODT, HTML, JSON, CSV, Markdown, and text extraction.
+- Media metadata and linked caption/transcript observations.
+- Optional Tesseract OCR foundation.
+- Deterministic matching, clustering, entities, aliases, relationships, timelines, and incident suggestions.
+- Evidence fragments, evidence locations, claims, claim/evidence links, annotations, support/contradiction/neutral stances.
+- FTS search, deterministic research packets, deterministic commands, browser speech input, OPML, export, Docker/Debian foundations.
+- Approximately 80 backend test functions.
+
+These are foundations, not proof that the full platform requirements are complete.
+
+### Confirmed reconciliation defects
+
+P0-001 — Source-kind contract mismatch. The source catalog contains atom entries, while schemas do not accept atom consistently. Public-data metadata advertises weather and FIRMS, but the connector dispatcher and source schemas do not make those paths executable.
+
+P0-002 — ReliefWeb is advertised but the dispatcher supplies no required app name, so the normal path fails deterministically.
+
+P0-003 — Unexpected ingestion exceptions can leave the collection lock and ingestion run unfinished because cleanup is not exception-safe.
+
+P0-004 — Invalid parser-location metadata is silently discarded instead of being recorded as a visible provenance failure.
+
+P0-005 — Duplicate content uses a workspace/content-hash uniqueness constraint and INSERT OR IGNORE, which can discard the second source’s normalized relationship and provenance even though raw observations remain.
+
+P0-006 — Ingestion state is committed through fragmented database calls without a transaction covering the logical source/run lifecycle.
+
+P0-007 — User-supplied outbound URLs lack one centralized SSRF/private-network/DNS-rebinding policy. This is not acceptable for remote deployment.
+
+P0-008 — Schema evolution uses CREATE TABLE IF NOT EXISTS and column checks without versioned migrations, history, backfill, downgrade handling, or migration tests.
+
+P0-009 — Search catches broad SQLite operational errors and silently falls back to LIKE, hiding infrastructure and FTS integrity failures.
+
+P0-010 — A single evidence fragment is limited to one evidence location, despite the broader locator requirements.
+
+P0-011 — Source metadata copied to items at ingestion is not reconciled when source metadata changes.
+
+P0-012 — Test isolation is defective: test_app.py creates one module-level temporary database and does not reliably reset/remove it between tests.
+
+P0-013 — There are no browser, frontend, Docker runtime, installed-package, migration, security, accessibility, offline, or end-to-end qualification suites.
+
+P0-014 — Frontend labels offline mode as cached/queued operation, but there is no offline data store, API cache, sync queue, conflict resolution, or queued mutation implementation.
+
+P0-015 — Browser voice commands execute final speech automatically without confirmation, command preview, stale-session protection, cancellation, or voice audit.
+
+P0-016 — Frontend labels data live although the implementation is polling/manual-refresh based and has no SSE/WebSocket update path.
+
+P0-017 — Frontend silently tolerates failures for clusters, entities, and graph data, allowing partially broken workspace views without clear subsystem failure reporting.
+
+P0-018 — CSV source-manifest import uses naive comma splitting and can corrupt quoted, escaped, embedded-comma, or multiline fields.
+
+P0-019 — Source-manifest import uses concurrent independent POSTs without transaction, rollback, or detailed per-source result handling.
+
+P0-020 — PWA configuration lacks the runtime API caching, icons, and offline behavior required by its labels.
+
+P0-021 — Debian package architecture is declared all while potentially bundling architecture-specific native dependencies.
+
+P0-022 — Debian packaging is not reproducible, has unsafe PID-file handling, does not robustly handle stale/reused PIDs, and suppresses desktop-database dependency failures.
+
+P0-023 — Docker and Debian install different optional document dependencies and therefore advertise different capabilities.
+
+P0-024 — Docker runs as root, uses floating base tags, has no healthcheck, no backup/restore procedure, no migration command, and Compose publishes port 8000 on all host interfaces.
+
+P0-025 — CI lacks frontend/browser/security/dependency/licence/container/Docker/install/migration/backup/restore/accessibility/offline/API-contract gates, uses broad write permission, creates releases on every push, and repeats hardcoded version values.
+
+P0-026 — pyproject.toml does not declare optional document/media/OCR dependencies, development tooling, coverage, linting, typing, scanning, or reproducible Python dependency locking.
+
+### Phase 0 closure requirement
+
+Phase 0 remains active. No later phase may begin until:
+
+- every P0 defect is either fixed and verified, or explicitly rejected/deferred by a recorded decision;
+- all baseline tests are isolated and deterministic;
+- the complete relevant test/build/qualification commands have run successfully;
+- implementation status in this roadmap and PLATFORM_IMPLEMENTATION_LEDGER.md matches the live code;
+- README and supporting documents no longer make claims beyond verified behavior;
+- the Phase 0 gate record contains commit, test, build, packaging, deployment, and security evidence.
+
+No Phase 1 work has started.
