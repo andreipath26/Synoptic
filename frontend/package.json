@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/import-utils.test.js"
+    "test": "node --test src/import-utils.test.js",
+    "test:browser": "node browser-qualification.mjs"
   },
   "dependencies": {
     "@preact/preset-vite": "latest",
@@ -15,5 +16,7 @@
     "vite": "latest",
     "vite-plugin-pwa": "latest"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "playwright": "^1.62.1"
+  }
 }

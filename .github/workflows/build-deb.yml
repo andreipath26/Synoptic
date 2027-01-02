@@ -53,8 +53,18 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Qualify frontend unit, browser, accessibility, and PWA contracts
+        working-directory: frontend
+        run: |
+          npm test
+          npx playwright install --with-deps chromium
+          npm run test:browser
+
       - name: Compile Python sources
         run: python -m compileall -q app tests
+
+      - name: Verify consolidated archive and tracked-file hashes
+        run: python scripts/refresh_archive_manifest.py
 
       - name: Run backend tests with coverage
         env:

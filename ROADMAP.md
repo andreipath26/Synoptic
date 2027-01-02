@@ -23548,3 +23548,20 @@ regression test verifies that raw observations, items, and health events are
 not left behind. The complete local suite reports 117 passed; qualification
 runs 197 and 199 passed, with run 198 still completing. G0 remains OPEN for
 the remaining Phase 0 work.
+
+## Phase 0 qualification batch — browser, security, accessibility, offline, API, archive
+
+The six requested qualification points are implemented in one batch:
+
+- browser qualification script with mocked API contract and route navigation;
+- security tests remain enforced through the centralized outbound URL policy;
+- accessibility checks reject unlabeled buttons and form controls;
+- offline/PWA checks verify the offline runtime state, manifest, and service-worker API;
+- OpenAPI route/error contract tests cover the required Phase 0 surfaces;
+- `ROADMAP_ARCHIVE_MANIFEST.json` and `scripts/refresh_archive_manifest.py` provide a reproducible 108-file SHA-256 archive manifest, verified locally.
+
+Local evidence: 117 backend tests passed, frontend unit tests passed, frontend
+production/PWA build passed, Python compilation passed, and the archive
+manifest verified. The browser test requires the CI-installed Chromium binary;
+the workflow now installs Chromium and runs it. G0 remains OPEN until that
+post-change GitHub qualification completes and any failures are repaired.

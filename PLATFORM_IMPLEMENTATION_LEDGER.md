@@ -209,3 +209,10 @@ remaining Phase 0 work.
 The ingestion transaction batch is now recorded: local suite 117 passed, and
 the transactional rollback regression is covered. GitHub qualification runs
 197 and 199 passed; run 198 is still completing. G0 remains OPEN.
+
+The six-point Phase 0 qualification batch is now implemented: browser/API
+contract checks, centralized security coverage, accessibility checks, offline
+runtime/PWA checks, OpenAPI contract tests, and a reproducible 108-file
+SHA-256 archive manifest with a verification script. Local backend tests remain
+117 passed; frontend tests/build and archive verification passed. G0 remains
+OPEN pending the CI Chromium/browser qualification result.
