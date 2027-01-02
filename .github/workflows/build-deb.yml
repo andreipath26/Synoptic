@@ -86,10 +86,14 @@ jobs:
           package=$(find . -maxdepth 1 -type f -name "synoptic_${SYNOPTIC_VERSION}_*.deb" -print -quit)
           test -n "$package"
           test -s "$package"
+          echo "SYNOPTIC_PACKAGE=$package" >> "$GITHUB_ENV"
           dpkg-deb --info "$package"
+          test "$(dpkg-deb --field "$package" Architecture)" = "$(dpkg --print-architecture)"
+          dpkg-deb --field "$package" Depends | grep -q "desktop-file-utils"
           dpkg-deb --contents "$package" > deb-contents.txt
           grep -q "./usr/bin/synoptic" deb-contents.txt
           grep -q "./usr/lib/synoptic/frontend-dist/" deb-contents.txt
+          grep -q "./usr/lib/synoptic/vendor/BUILD-MANIFEST.txt" deb-contents.txt
 
       - name: Smoke-test packaged application
         env:
@@ -101,7 +105,12 @@ jobs:
           package_root=$(mktemp -d)
           trap 'rm -rf "$package_root"' EXIT
           dpkg-deb --extract "$package" "$package_root"
-          PYTHONPATH="$package_root/usr/lib/synoptic/vendor:$package_root/usr/lib/synoptic"             SYNOPTIC_DATABASE="$package_root/synoptic.db"             python - <<'PY'
+          PYTHONPATH="$package_root/usr/lib/synoptic/vendor:$package_root/usr/lib/synoptic" \
+            SYNOPTIC_DATABASE="$package_root/synoptic.db" \
+            python - <<'PY'
+          import pypdf
+          import docx
+          import odf
           from fastapi.testclient import TestClient
           from app.main import app
 
@@ -135,7 +144,7 @@ jobs:
         with:
           name: synoptic-qualification
           path: |
-            synoptic_${{ env.SYNOPTIC_VERSION }}_amd64.deb
+            ${{ env.SYNOPTIC_PACKAGE }}
             coverage.xml
           if-no-files-found: error
           retention-days: 30
