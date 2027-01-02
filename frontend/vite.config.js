@@ -7,7 +7,7 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'autoUpdate',
-      manifest: { name: 'Synoptic', short_name: 'Synoptic', description: 'See what matters.', theme_color: '#0a1017', background_color: '#0a1017', display: 'standalone', start_url: '/' },
+      manifest: { name: 'Synoptic', short_name: 'Synoptic', description: 'A static application shell for reviewing Synoptic workspace data. Workspace data and updates require the Synoptic API.', theme_color: '#0a1017', background_color: '#0a1017', display: 'standalone', start_url: '/' },
       workbox: { navigateFallback: '/index.html', globPatterns: ['**/*.{js,css,html,svg}'] },
     }),
   ],
