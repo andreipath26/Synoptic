@@ -47,7 +47,7 @@ from app.services.wikidata import search as search_wikidata
 from app.services.clustering import cluster_items, suggest_incidents
 from app.services.entities import extract_entities, relationships_for_item, normalize_entities, normalize_relationships
 from app.services.matching import match_topics, normalise_topics
-from app.services.claims import create_claim as service_create_claim, get_claim as service_get_claim, link_claim_evidence, claim_evidence as service_claim_evidence, list_claims as service_list_claims, add_annotation as service_add_annotation, list_annotations as service_list_annotations, create_evidence_location as service_create_evidence_location, get_evidence_location as service_get_evidence_location
+from app.services.claims import create_claim as service_create_claim, get_claim as service_get_claim, link_claim_evidence, claim_evidence as service_claim_evidence, list_claims as service_list_claims, add_annotation as service_add_annotation, list_annotations as service_list_annotations, create_evidence_location as service_create_evidence_location, get_evidence_location as service_get_evidence_location, list_evidence_locations as service_list_evidence_locations
 from app.services.workflows import create_workflow, list_workflows, get_workflow, link_workflow, add_task, set_workflow_status, evaluate_follow
 from app.services.geospatial import extract_locations, haversine_km, normalize_location, validate_coordinates
 from app.services.routing import RoutingError, fetch_route, normalize_waypoints
@@ -1155,6 +1155,14 @@ def get_evidence_location(workspace_id: int, evidence_id: int) -> dict:
         if location is None:
             raise HTTPException(404, "Evidence location not found")
         return location.to_dict()
+
+
+@app.get("/api/workspaces/{workspace_id}/evidence/{evidence_id}/locations")
+def list_evidence_locations(workspace_id: int, evidence_id: int) -> list[dict]:
+    if not rows("SELECT id FROM evidence_fragments WHERE id = ? AND workspace_id = ?", (evidence_id, workspace_id)):
+        raise HTTPException(404, "Evidence fragment not found in workspace")
+    with connect() as db:
+        return [location.to_dict() for location in service_list_evidence_locations(db, evidence_id)]
 
 
 @app.post("/api/workspaces/{workspace_id}/claims", status_code=201)
