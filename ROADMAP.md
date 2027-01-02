@@ -7926,6 +7926,14 @@ The next dependency-ordered work is:
 No item in this section is represented as complete. Each must be implemented,
 wired, tested, and documented before its status changes.
 
+## Phase 0 qualification update — 2027-01-02T00:36Z
+
+Source metadata reconciliation is now implemented: editing a source updates
+already-collected item language, country, geographic scope, and indexed search
+metadata, with a regression test. The complete local backend suite now reports
+115 passed. G0 remains OPEN pending the remaining Phase 0 work and final
+archive/hash refresh.
+
 # 15. Phase 0 live status — 2027-01-02T00:31Z
 
 This is the newest authority section and supersedes the earlier Phase 0 table

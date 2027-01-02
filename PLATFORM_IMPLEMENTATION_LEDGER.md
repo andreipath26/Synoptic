@@ -197,3 +197,6 @@ GitHub Actions run 184 passed after the Debian packaging scripts' executable
 modes were restored. This closes the current post-merge Debian/Docker
 qualification failure, but it does not close G0; the remaining Phase 0 work and
 archive/hash refresh are still required.
+
+The source metadata reconciliation slice is now verified by a regression test;
+the complete local backend suite reports 115 passed. G0 remains OPEN.
