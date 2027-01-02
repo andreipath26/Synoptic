@@ -17,7 +17,7 @@ COPY pyproject.toml README.md ./
 COPY app ./app
 COPY --from=frontend-build /frontend/dist ./frontend/dist
 
-RUN pip install --no-cache-dir ".[docs]" \
+RUN pip install --no-cache-dir ".[documents]" \
     && useradd --system --uid 10001 --create-home --home-dir /nonexistent --shell /usr/sbin/nologin synoptic \
     && mkdir -p /data \
     && chown -R synoptic:synoptic /app /data
