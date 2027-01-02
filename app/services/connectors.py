@@ -6,10 +6,11 @@ storage, matching, and provenance; connectors only fetch and normalise data.
 
 import json
 from dataclasses import dataclass
+from urllib.parse import parse_qs, urlparse
 
 from app.services.rss import FeedItem, fetch_feed, fetch_gdelt_events
 from app.services.web import fetch_webpage
-from app.services.public_data import fetch_gdacs, fetch_reliefweb, fetch_usgs, fetch_json_records
+from app.services.public_data import PublicDataConfigurationError, fetch_gdacs, fetch_reliefweb, fetch_usgs, fetch_weather, fetch_json_records
 from app.services.universal import fetch_universal
 from app.services.local_files import ingest_local_file
 from app.services.media import fetch_media
@@ -38,7 +39,18 @@ def collect_source(source, *, feed_fetcher=fetch_feed, gdelt_fetcher=fetch_gdelt
         result = fetch_gdacs()
         return ConnectorResult(result.items, raw_payload=result.raw_payload)
     if kind == "reliefweb":
-        result = fetch_reliefweb(appname=None)
+        appname = parse_qs(urlparse(source["url"]).query).get("appname", [None])[0]
+        result = fetch_reliefweb(appname=appname)
+        return ConnectorResult(result.items, raw_payload=result.raw_payload)
+    if kind == "weather":
+        query = parse_qs(urlparse(source["url"]).query)
+        try:
+            latitude = float(query["latitude"][0])
+            longitude = float(query["longitude"][0])
+            forecast_days = int(query.get("forecast_days", [3])[0])
+        except (KeyError, TypeError, ValueError, IndexError) as exc:
+            raise PublicDataConfigurationError("Weather sources require latitude, longitude, and optional forecast_days query parameters") from exc
+        result = fetch_weather(latitude=latitude, longitude=longitude, forecast_days=forecast_days)
         return ConnectorResult(result.items, raw_payload=result.raw_payload)
     if source["modality"] in {"audio", "video"}:
         items, raw_payload = fetch_media(source["url"])
