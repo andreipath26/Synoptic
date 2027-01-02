@@ -16,7 +16,7 @@ trap 'rm -rf "$STAGE" "$BUILD_VENV"' EXIT
 
 python3 -m venv "$BUILD_VENV"
 "$BUILD_VENV/bin/python" -m pip install --upgrade pip
-"$BUILD_VENV/bin/python" -m pip install --no-cache-dir "$ROOT_DIR[docs]"
+"$BUILD_VENV/bin/python" -m pip install --no-cache-dir "${ROOT_DIR}[docs]"
 
 (cd "$ROOT_DIR/frontend" && npm ci && npm run build)
 
@@ -31,39 +31,37 @@ cp -a "$ROOT_DIR/frontend/dist" "$STAGE/$PACKAGE/usr/lib/synoptic/frontend-dist"
 cp "$ROOT_DIR/README.md" "$STAGE/$PACKAGE/usr/lib/synoptic/"
 find "$STAGE/$PACKAGE" -type d -name __pycache__ -prune -exec rm -rf {} +
 
-# Vendor the exact runtime environment created from the project metadata.
-# Keeping the build in an isolated virtual environment prevents accidental
-# imports from unrelated packages installed on the build host.
+# Vendor the complete isolated runtime environment built from pyproject.toml.
+# This avoids accidental imports from the build host and keeps the package
+# capability set identical to the Docker [docs] installation.
 mkdir -p "$STAGE/$PACKAGE/usr/lib/synoptic/vendor"
 VENDOR_DIR="$STAGE/$PACKAGE/usr/lib/synoptic/vendor" \
   BUILD_PYTHON="$BUILD_VENV/bin/python" python3 - <<'PY'
-import importlib.util
 import os
 import shutil
+import site
 from pathlib import Path
 
 destination = Path(os.environ["VENDOR_DIR"])
-python = os.environ["BUILD_PYTHON"]
-modules = [
-    "fastapi", "starlette", "pydantic", "pydantic_core", "annotated_doc",
-    "typing_extensions", "anyio", "idna", "certifi", "httpcore",
-    "httpx", "h11", "uvicorn", "click", "dotenv", "websockets", "watchfiles",
-    "httptools", "uvloop", "yaml", "feedparser", "socksio",
-    "multipart", "feedparser_sgmllib", "pypdf", "docx", "lxml", "odf",
-]
-for name in modules:
-    spec = importlib.util.find_spec(name)
-    if not spec or not spec.origin:
-        raise SystemExit(f"Required build dependency is unavailable: {name}")
-    source = Path(spec.origin)
-    if spec.submodule_search_locations:
-        target = destination / name
-        shutil.copytree(source.parent, target, dirs_exist_ok=True)
-    else:
-        shutil.copy2(source, destination / source.name)
+build_python = Path(os.environ["BUILD_PYTHON"])
+site_packages = Path(
+    os.popen(f'"{build_python}" -c "import site; print(site.getsitepackages()[0])"').read().strip()
+)
+if not site_packages.is_dir():
+    raise SystemExit(f"Isolated site-packages directory is unavailable: {site_packages}")
 
-freeze = os.environ["VENDOR_DIR"] + "/BUILD-MANIFEST.txt"
-os.system(f"{python} -m pip freeze --all > {freeze}")
+for entry in site_packages.iterdir():
+    target = destination / entry.name
+    if entry.is_dir():
+        shutil.copytree(entry, target, dirs_exist_ok=True)
+    else:
+        shutil.copy2(entry, target)
+
+manifest = destination / "BUILD-MANIFEST.txt"
+manifest.write_text(
+    os.popen(f'"{build_python}" -m pip freeze --all').read(),
+    encoding="utf-8",
+)
 PY
 find "$STAGE/$PACKAGE/usr/lib/synoptic" -type d -name __pycache__ -prune -exec rm -rf {} +
 
