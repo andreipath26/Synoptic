@@ -877,7 +877,10 @@ def search_items(
             "SELECT i.* FROM items i JOIN item_search ON item_search.rowid = i.id WHERE "
             + " AND ".join(filters) + " ORDER BY rank LIMIT ?", tuple(params)
         )
-    except sqlite3.OperationalError:
+    except sqlite3.OperationalError as exc:
+        message = str(exc).lower()
+        if "fts5" not in message and "syntax error" not in message:
+            raise HTTPException(503, "Search index is unavailable") from exc
         result_rows = rows(
             "SELECT * FROM items WHERE workspace_id = ? AND (title LIKE ? OR summary LIKE ?) ORDER BY collected_at DESC LIMIT ?",
             (workspace_id, f"%{q}%", f"%{q}%", limit),
