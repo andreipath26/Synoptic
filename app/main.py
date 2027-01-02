@@ -585,46 +585,55 @@ def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str)
             latency_ms = result[2]
             message = f"{source['name']}: {type(exc).__name__}: {exc}"
             errors.append(message[:500])
-            _health_event(workspace_id, source["id"], run_id, "failure", checked_at[source["id"]], latency_ms, error=message)
-            execute(
-                """
-                UPDATE sources
-                SET last_error = ?, consecutive_failures = consecutive_failures + 1,
-                    next_attempt_at = ?
-                WHERE id = ?
-                """,
-                (message[:500], _next_attempt(source), source["id"]),
-            )
-            execute(
-                """UPDATE scheduled_jobs SET last_run_at = ?, last_status = ?, next_run_at = ?
-                   WHERE id = ?""",
-                (_now(), "failure", _next_attempt(source), f"source:{source['id']}"),
-            )
+            with connect() as db:
+                db.execute(
+                    """INSERT INTO source_health_events
+                       (workspace_id, source_id, ingestion_run_id, status, checked_at, latency_ms, items_fetched, error)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (workspace_id, source["id"], run_id, "failure", checked_at[source["id"]], latency_ms, 0, message[:500]),
+                )
+                db.execute(
+                    """UPDATE sources
+                       SET last_error = ?, consecutive_failures = consecutive_failures + 1,
+                           next_attempt_at = ?
+                       WHERE id = ?""",
+                    (message[:500], _next_attempt(source), source["id"]),
+                )
+                db.execute(
+                    """UPDATE scheduled_jobs SET last_run_at = ?, last_status = ?, next_run_at = ?
+                       WHERE id = ?""",
+                    (_now(), "failure", _next_attempt(source), f"source:{source['id']}"),
+                )
             continue
 
         _, source_items, etag, last_modified, raw_payload, latency_ms = result
         fetched += len(source_items)
-        _health_event(workspace_id, source["id"], run_id, "success", checked_at[source["id"]], latency_ms, len(source_items))
         raw_hash = __import__("hashlib").sha256(raw_payload.encode("utf-8")).hexdigest()
-        raw_observation_id = execute(
-            """INSERT OR IGNORE INTO raw_observations
-               (workspace_id, source_id, ingestion_run_id, payload, content_hash)
-               VALUES (?, ?, ?, ?, ?)""",
-            (workspace_id, source["id"], run_id, raw_payload, raw_hash),
-        )
-        if not raw_observation_id:
-            existing_raw = rows(
-                "SELECT id FROM raw_observations WHERE source_id = ? AND content_hash = ?",
-                (source["id"], raw_hash),
-            )
-            raw_observation_id = existing_raw[0]["id"] if existing_raw else None
-        if etag is not None or last_modified is not None:
-            execute(
-                "UPDATE sources SET etag = ?, last_modified = ? WHERE id = ?",
-                (etag, last_modified, source["id"]),
-            )
-
         with connect() as db:
+            db.execute(
+                """INSERT INTO source_health_events
+                   (workspace_id, source_id, ingestion_run_id, status, checked_at, latency_ms, items_fetched, error)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (workspace_id, source["id"], run_id, "success", checked_at[source["id"]], latency_ms, len(source_items), ""),
+            )
+            cursor = db.execute(
+                """INSERT OR IGNORE INTO raw_observations
+                   (workspace_id, source_id, ingestion_run_id, payload, content_hash)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (workspace_id, source["id"], run_id, raw_payload, raw_hash),
+            )
+            if cursor.rowcount > 0:
+                raw_observation_id = cursor.lastrowid
+            else:
+                raw_observation_id = db.execute(
+                    "SELECT id FROM raw_observations WHERE source_id = ? AND content_hash = ?",
+                    (source["id"], raw_hash),
+                ).fetchone()[0]
+            if etag is not None or last_modified is not None:
+                db.execute(
+                    "UPDATE sources SET etag = ?, last_modified = ? WHERE id = ?",
+                    (etag, last_modified, source["id"]),
+                )
             for item in source_items:
                 matched = match_topics(
                     item.title, item.summary, workspace["topics"].split("\n")
@@ -675,21 +684,18 @@ def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str)
                        VALUES (?, ?, ?, ?)""",
                     (workspace_id, item_id, raw_observation_id, "connector_normalisation_and_topic_matching"),
                 )
-
-        execute(
-            """
-            UPDATE sources
-            SET last_success_at = ?, last_error = NULL, consecutive_failures = 0,
-                next_attempt_at = ?
-            WHERE id = ?
-            """,
-            (checked_at[source["id"]], _next_attempt(source), source["id"]),
-        )
-        execute(
-            """UPDATE scheduled_jobs SET last_run_at = ?, last_status = ?, next_run_at = ?
-               WHERE id = ?""",
-            (_now(), "success", _next_attempt(source), f"source:{source['id']}"),
-        )
+            db.execute(
+                """UPDATE sources
+                   SET last_success_at = ?, last_error = NULL, consecutive_failures = 0,
+                       next_attempt_at = ?
+                   WHERE id = ?""",
+                (checked_at[source["id"]], _next_attempt(source), source["id"]),
+            )
+            db.execute(
+                """UPDATE scheduled_jobs SET last_run_at = ?, last_status = ?, next_run_at = ?
+                   WHERE id = ?""",
+                (_now(), "success", _next_attempt(source), f"source:{source['id']}"),
+            )
 
     execute(
         """
