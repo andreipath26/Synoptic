@@ -19,7 +19,7 @@ def test_seed_catalog_is_inspectable_and_global() -> None:
 def test_catalog_metadata_is_json_serializable() -> None:
     payload = catalog_metadata()
     assert json.loads(json.dumps(payload)) == payload
-    assert payload["free_public_sources"] == payload["source_count"]
+    assert payload["free_public_sources"] == payload["source_count"] - 1
 
 
 def test_discovery_returns_transparent_reasons_and_stable_order() -> None:

@@ -14,9 +14,13 @@ STAGE="$(mktemp -d)"
 BUILD_VENV="$(mktemp -d)"
 trap 'rm -rf "$STAGE" "$BUILD_VENV"' EXIT
 
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$ROOT_DIR" log -1 --format=%ct 2>/dev/null || date +%s)}"
+export SOURCE_DATE_EPOCH
+
 python3 -m venv "$BUILD_VENV"
 "$BUILD_VENV/bin/python" -m pip install --upgrade pip
-"$BUILD_VENV/bin/python" -m pip install --no-cache-dir "${ROOT_DIR}[documents]"
+"$BUILD_VENV/bin/python" -m pip install --no-cache-dir -r "$ROOT_DIR/requirements.lock"
+"$BUILD_VENV/bin/python" -m pip install --no-cache-dir --no-deps "$ROOT_DIR"
 
 (cd "$ROOT_DIR/frontend" && npm ci && npm run build)
 
@@ -80,9 +84,12 @@ EOF
 
 cat > "$STAGE/$PACKAGE/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
-set -e
-update-desktop-database /usr/share/applications >/dev/null
-exit 0
+set -eu
+if ! command -v update-desktop-database >/dev/null 2>&1; then
+  echo "synoptic: desktop-file-utils is required to finish installation" >&2
+  exit 1
+fi
+update-desktop-database /usr/share/applications
 EOF
 chmod 0755 "$STAGE/$PACKAGE/DEBIAN/postinst"
 
@@ -91,5 +98,11 @@ cp "$ROOT_DIR/packaging/deb/synoptic.desktop" "$STAGE/$PACKAGE/usr/share/applica
 cp "$ROOT_DIR/packaging/deb/synoptic.svg" "$STAGE/$PACKAGE/usr/share/icons/hicolor/scalable/apps/"
 chmod 0755 "$STAGE/$PACKAGE/usr/bin/synoptic"
 
+# Normalize metadata before dpkg-deb so two builds from the same source and
+# lockfile have identical bytes. dpkg-deb honors SOURCE_DATE_EPOCH.
+find "$STAGE/$PACKAGE" -exec touch --date="@$SOURCE_DATE_EPOCH" {} +
+
+# --root-owner-group normalizes archive ownership without requiring the build
+# host to permit chown inside its temporary filesystem.
 dpkg-deb --build --root-owner-group "$STAGE/$PACKAGE" "$OUTPUT" >/dev/null
 echo "$OUTPUT"

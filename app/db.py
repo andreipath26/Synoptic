@@ -545,6 +545,25 @@ def init_db() -> None:
                 operation TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
                 last_error TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, processed_at TEXT
             );
+            CREATE TABLE IF NOT EXISTS command_sessions (
+                id TEXT PRIMARY KEY,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                command_text TEXT NOT NULL, command_fingerprint TEXT NOT NULL, intent TEXT NOT NULL,
+                slots_json TEXT NOT NULL DEFAULT '{}', explanation TEXT NOT NULL DEFAULT '', token_hash TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                expires_at TEXT NOT NULL, completed_at TEXT,
+                CHECK (status IN ('pending', 'confirmed', 'cancelled', 'expired'))
+            );
+            CREATE INDEX IF NOT EXISTS idx_command_sessions_workspace ON command_sessions(workspace_id, created_at DESC);
+            CREATE TABLE IF NOT EXISTS command_audit_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                session_id TEXT REFERENCES command_sessions(id) ON DELETE SET NULL,
+                event_type TEXT NOT NULL, intent TEXT NOT NULL, command_text TEXT NOT NULL,
+                outcome TEXT NOT NULL, details_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS idx_command_audit_workspace ON command_audit_events(workspace_id, created_at DESC);
             """
         )
         _ensure_column(db, "sources", "last_checked_at", "TEXT")

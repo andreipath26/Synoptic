@@ -230,3 +230,59 @@ configured refresh interval and latest successful collection. Regression
 coverage verifies both contracts; the local suite is now 121 passed. This
 backend slice is complete. Broader source-diff presentation and staleness UI
 remain separate work.
+## Phase 0 connector-contract batch — atom, weather, FIRMS, ReliefWeb
+
+The active connector-contract defects are implemented as one complete change set.
+`atom` is now an explicit schema and dispatcher feed kind. `weather` accepts
+`latitude`/`longitude` or `lat`/`lon` plus optional `forecast_days`. `firms` is
+now a valid source kind and dispatches `map_key`, `west`, `south`, `east`,
+`north`, and optional `days`. `reliefweb` passes the required `appname` from
+the source URL and rejects missing configuration before any network request.
+The catalog advertises weather and FIRMS as their actual connector kinds and
+marks the FIRMS key as required. ReliefWeb's required source URL form is
+`https://api.reliefweb.int/v1/reports?appname=<registered-app-name>`. Regression
+tests cover success and missing-configuration paths and assert that every
+advertised public connector has a schema kind.
+
+## P0-015 — Browser voice-command safety — complete
+
+Voice recognition now submits transcripts to the canonical command endpoint for
+preview only. The API creates an expiring, single-use command session with a
+hashed confirmation token. The frontend displays the interpreted command and
+offers explicit Confirm and Cancel actions. Confirm executes through the same
+canonical command executor as typed/API commands; it does not use a separate
+voice implementation.
+
+Stale, expired, replayed, invalid-token, cross-workspace, and text-mismatched
+sessions are rejected. Cancellation is persisted. `command_audit_events` records
+preview, cancel, rejection, expiry, confirmation, execution, and failure events,
+and `/api/workspaces/{workspace_id}/command-audit` exposes the workspace-scoped
+trail. Audio is not stored.
+
+Evidence: `tests/test_voice_commands.py` covers preview side-effect isolation,
+confirmation, replay rejection, cancellation, stale text, expiry, and audit
+reads. `frontend/browser-qualification.mjs` stubs speech recognition and verifies
+preview followed by explicit confirmation. Frontend tests/build and the relevant
+backend suite pass. Deployment and connector files were not changed.
+
+## Consolidated Phase 0 batch — connector, voice safety, deployment, and UI integrity
+
+This is the next large Phase 0 batch and supersedes stale historical defect
+wording above where it conflicts with the live implementation:
+
+- connector contracts for Atom, weather, FIRMS, and ReliefWeb are aligned across
+  catalog, schema, dispatcher, configuration validation, and tests;
+- browser voice commands require preview, explicit confirmation or cancellation,
+  single-use expiring sessions, stale-session protection, and audit records;
+- Docker, Debian, dependency parity, version sourcing, PID handling, migration,
+  backup/restore, non-root execution, health checks, and CI qualification are
+  implemented and statically qualified;
+- source freshness/history is presented in the Sources UI, and analysis
+  subsystem failures are surfaced instead of silently discarded;
+- the authoritative archive manifest and roadmap/ledger records are refreshed.
+
+Local evidence for the consolidated batch: 134 backend tests passed, frontend
+unit tests and production/PWA build passed, Python compilation passed,
+deployment qualification passed, database migrate/backup/restore tests passed,
+and `git diff --check` passed. The GitHub qualification workflow remains the
+final required verification before these items can be marked closed in G0.

@@ -1,8 +1,10 @@
 import asyncio
 from dataclasses import asdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
 import os
 import json
+import secrets
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -58,6 +60,7 @@ from app.services.local_files import MAX_FILE_BYTES, ingest_local_file
 from app.services.extended_ingestion import normalize_webhook
 from app.services.media_tools import extract_keyframes, transcribe_audio, image_region_evidence, MediaToolError
 from app.services.network_policy import OutboundURLPolicyError, validate_public_http_url
+from app.version import __version__
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -81,7 +84,7 @@ async def lifespan(_app: FastAPI):
             await asyncio.gather(scheduler_task, return_exceptions=True)
 
 
-app = FastAPI(title="Synoptic", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Synoptic", version=__version__, lifespan=lifespan)
 
 
 def _now() -> str:
@@ -223,7 +226,7 @@ def _persist_extracted_locations(db, workspace_id: int, item_id: int, title: str
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "synoptic", "version": "0.2.0"}
+    return {"status": "ok", "service": "synoptic", "version": __version__}
 
 
 @app.post("/api/workspaces", response_model=Workspace, status_code=201)
@@ -1322,6 +1325,16 @@ def execute_command_route(workspace_id: int, payload: CommandRequest) -> dict:
     return execute_command(workspace_id, payload)
 
 
+@app.get("/api/workspaces/{workspace_id}/command-audit")
+def command_audit_route(workspace_id: int, limit: int = Query(100, ge=1, le=500)) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    return [dict(row) for row in rows(
+        "SELECT id, session_id, event_type, intent, command_text, outcome, details_json, created_at "
+        "FROM command_audit_events WHERE workspace_id = ? ORDER BY id DESC LIMIT ?", (workspace_id, limit)
+    )]
+
+
 @app.get("/api/workspaces/{workspace_id}/export")
 def export_workspace_route(workspace_id: int) -> JSONResponse:
     return export_workspace(workspace_id)
@@ -1851,27 +1864,133 @@ def execute_command(workspace_id: int, payload: CommandRequest) -> dict:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
         raise HTTPException(404, "Workspace not found")
     command = interpret(payload.text)
+    if payload.action == "preview":
+        return _create_command_preview(workspace_id, payload.text, command)
+    if payload.action in {"confirm", "cancel"}:
+        return _complete_command_session(workspace_id, payload, command)
     if command.requires_confirmation and not payload.confirm:
-        return {"status": "confirmation_required", "command": command.intent, "explanation": command.explanation}
+        preview = _create_command_preview(workspace_id, payload.text, command)
+        preview["status"] = "confirmation_required"
+        return preview
+    return _execute_canonical_command(workspace_id, command, payload.text)
+
+
+COMMAND_SESSION_TTL_SECONDS = 300
+
+
+def _command_fingerprint(text: str, command) -> str:
+    canonical = json.dumps(
+        {"text": " ".join(text.strip().lower().split()), "intent": command.intent, "slots": command.slots},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _audit_command(workspace_id: int, event_type: str, command_text: str, command, outcome: str, session_id: str | None = None, details: dict | None = None) -> None:
+    execute(
+        """INSERT INTO command_audit_events
+           (workspace_id, session_id, event_type, intent, command_text, outcome, details_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (workspace_id, session_id, event_type, command.intent, command_text, outcome, json.dumps(details or {}, sort_keys=True)),
+    )
+
+
+def _create_command_preview(workspace_id: int, text: str, command) -> dict:
+    session_id = uuid.uuid4().hex
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=COMMAND_SESSION_TTL_SECONDS)
+    execute(
+        """INSERT INTO command_sessions
+           (id, workspace_id, command_text, command_fingerprint, intent, slots_json, explanation, token_hash, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (session_id, workspace_id, text.strip(), _command_fingerprint(text, command), command.intent,
+         json.dumps(command.slots, sort_keys=True), command.explanation,
+         hashlib.sha256(token.encode("utf-8")).hexdigest(), expires_at.isoformat()),
+    )
+    _audit_command(workspace_id, "previewed", text, command, "pending_confirmation", session_id, {"expires_at": expires_at.isoformat()})
+    return {"status": "preview_ready", "command": command.intent, "text": text.strip(), "explanation": command.explanation,
+            "slots": command.slots, "session_id": session_id, "confirmation_token": token,
+            "expires_at": expires_at.isoformat()}
+
+
+def _parse_expiry(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _complete_command_session(workspace_id: int, payload: CommandRequest, command) -> dict:
+    if not payload.session_id or not payload.confirmation_token:
+        raise HTTPException(400, "A command session and confirmation token are required")
+    session_rows = rows("SELECT * FROM command_sessions WHERE id = ? AND workspace_id = ?", (payload.session_id, workspace_id))
+    if not session_rows:
+        raise HTTPException(409, "Command preview is stale or no longer exists")
+    session = session_rows[0]
+    supplied_hash = hashlib.sha256(payload.confirmation_token.encode("utf-8")).hexdigest()
+    if not secrets.compare_digest(session["token_hash"], supplied_hash):
+        raise HTTPException(409, "Command preview token is invalid or stale")
+    if session["status"] != "pending":
+        raise HTTPException(409, f"Command preview is already {session['status']}")
+    if _parse_expiry(session["expires_at"]) <= datetime.now(timezone.utc):
+        execute("UPDATE command_sessions SET status = 'expired', completed_at = CURRENT_TIMESTAMP WHERE id = ?", (payload.session_id,))
+        _audit_command(workspace_id, "expired", session["command_text"], command, "expired", payload.session_id)
+        raise HTTPException(409, "Command preview has expired")
+    if _command_fingerprint(payload.text, command) != session["command_fingerprint"]:
+        _audit_command(workspace_id, "rejected", payload.text, command, "stale_text", payload.session_id)
+        raise HTTPException(409, "Command text no longer matches the preview")
+    if payload.action == "cancel":
+        with connect() as db:
+            claimed = db.execute(
+                "UPDATE command_sessions SET status = 'cancelled', completed_at = CURRENT_TIMESTAMP "
+                "WHERE id = ? AND workspace_id = ? AND status = 'pending'",
+                (payload.session_id, workspace_id),
+            )
+        if claimed.rowcount != 1:
+            raise HTTPException(409, "Command preview is no longer pending")
+        _audit_command(workspace_id, "cancelled", session["command_text"], command, "cancelled", payload.session_id)
+        return {"status": "cancelled", "command": session["intent"], "session_id": payload.session_id}
+    with connect() as db:
+        claimed = db.execute(
+            "UPDATE command_sessions SET status = 'confirmed', completed_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND workspace_id = ? AND status = 'pending'",
+            (payload.session_id, workspace_id),
+        )
+    if claimed.rowcount != 1:
+        raise HTTPException(409, "Command preview is no longer pending")
+    try:
+        result = _execute_canonical_command(workspace_id, command, payload.text, audit=False)
+    except Exception as exc:
+        _audit_command(workspace_id, "confirmed", payload.text, command, "failed", payload.session_id, {"error": str(exc)})
+        raise
+    _audit_command(workspace_id, "confirmed", payload.text, command, "executed", payload.session_id)
+    result.update({"status": "executed", "session_id": payload.session_id})
+    return result
+
+
+def _execute_canonical_command(workspace_id: int, command, command_text: str, audit: bool = True) -> dict:
     if command.intent == "help":
-        return {"status": "ok", "command": command.intent, "result": help_text()}
-    if command.intent == "list_sources":
-        return {"status": "ok", "command": command.intent, "result": [dict(row) for row in rows("SELECT id, name, url, kind FROM sources WHERE workspace_id = ? ORDER BY name", (workspace_id,))]}
-    if command.intent == "add_source":
+        result = {"status": "ok", "command": command.intent, "result": help_text()}
+    elif command.intent == "list_sources":
+        result = {"status": "ok", "command": command.intent, "result": [dict(row) for row in rows("SELECT id, name, url, kind FROM sources WHERE workspace_id = ? ORDER BY name", (workspace_id,))]}
+    elif command.intent == "add_source":
         source_url = command.slots["url"]
         hostname = urlparse(source_url).netloc or source_url
         source = add_source(workspace_id, SourceCreate(name=hostname, url=source_url))
-        return {"status": "ok", "command": command.intent, "result": source.model_dump()}
-    if command.intent == "recent":
-        return {"status": "ok", "command": command.intent, "result": [item.model_dump() for item in list_items(workspace_id, limit=20)]}
-    if command.intent == "search":
-        result = search_items(workspace_id, q=command.slots["query"], limit=20)
-        return {"status": "ok", "command": command.intent, "result": [item.model_dump() for item in result]}
-    if command.intent == "question":
-        return {"status": "ok", "command": command.intent, "result": create_question(workspace_id, ResearchQuestionCreate(question=command.slots["question"]))}
-    if command.intent == "ingest":
-        return {"status": "ok", "command": command.intent, "result": ingest_workspace(workspace_id).model_dump()}
-    return {"status": "unmatched", "command": command.intent, "explanation": command.explanation, "available": help_text()}
+        result = {"status": "ok", "command": command.intent, "result": source.model_dump()}
+    elif command.intent == "recent":
+        result = {"status": "ok", "command": command.intent, "result": [item.model_dump() for item in list_items(workspace_id, limit=20)]}
+    elif command.intent == "search":
+        found = search_items(workspace_id, q=command.slots["query"], limit=20)
+        result = {"status": "ok", "command": command.intent, "result": [item.model_dump() for item in found]}
+    elif command.intent == "question":
+        result = {"status": "ok", "command": command.intent, "result": create_question(workspace_id, ResearchQuestionCreate(question=command.slots["question"]))}
+    elif command.intent == "ingest":
+        result = {"status": "ok", "command": command.intent, "result": ingest_workspace(workspace_id).model_dump()}
+    else:
+        result = {"status": "unmatched", "command": command.intent, "explanation": command.explanation, "available": help_text()}
+    if audit:
+        _audit_command(workspace_id, "executed", command_text, command, result["status"], details={"surface": "canonical_command_api"})
+    return result
 
 
 @app.get("/api/workspaces/{workspace_id}/export")

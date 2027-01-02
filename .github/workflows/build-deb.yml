@@ -47,8 +47,8 @@ jobs:
 
       - name: Install project and qualification dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[test,documents]"
+          python -m pip install -r requirements.lock
+          python -m pip install --no-deps -e ".[test,documents]"
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -67,7 +67,21 @@ jobs:
           CHROMIUM_PATH="$browser_path" timeout --signal=TERM --kill-after=10s 120s npm run test:browser
 
       - name: Compile Python sources
-        run: python -m compileall -q app tests
+        run: python -m compileall -q app tests scripts
+
+      - name: Qualify deployment architecture, versions, permissions, and parity
+        run: |
+          python scripts/qualify_deployment.py
+          python -m pip check
+
+      - name: Exercise migration, backup, and restore lifecycle
+        run: |
+          database="$RUNNER_TEMP/synoptic.db"
+          backup="$RUNNER_TEMP/synoptic-backup.db"
+          restored="$RUNNER_TEMP/synoptic-restored.db"
+          python scripts/manage_database.py migrate "$database"
+          python scripts/manage_database.py backup "$database" "$backup"
+          python scripts/manage_database.py restore "$backup" "$restored"
 
       - name: Verify consolidated archive and tracked-file hashes
         run: |
@@ -156,6 +170,7 @@ jobs:
           done
           test -s /tmp/synoptic-health.json
           grep -q '"status":"ok"' /tmp/synoptic-health.json
+          test "$(docker inspect --format '{{.Config.User}}' "$container_id")" = "synoptic"
 
       - name: Upload qualification artifacts
         uses: actions/upload-artifact@v4

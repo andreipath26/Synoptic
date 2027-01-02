@@ -28,6 +28,18 @@ try {
   })
   const context = await browser.newContext()
   const page = await context.newPage()
+  await page.addInitScript(() => {
+    class QualificationSpeechRecognition {
+      start() {
+        this.onstart?.()
+        setTimeout(() => {
+          this.onresult?.({ results: [{ 0: { transcript: 'search for water' }, isFinal: true }], length: 1 })
+          this.onend?.()
+        }, 20)
+      }
+    }
+    window.SpeechRecognition = QualificationSpeechRecognition
+  })
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url())
     let body = []
@@ -36,6 +48,14 @@ try {
     else if (url.pathname === '/api/workspaces/1/sources') body = [{ id: 7, name: 'Qualification source', url: 'https://example.test/feed', kind: 'rss', modality: 'text', source_family: 'research', languages: ['en'], coverage_countries: [], primary_source: false, consecutive_failures: 0, refresh_interval_minutes: 60 }]
     else if (url.pathname.endsWith('/staleness')) body = { source_id: 7, stale: false, reason: 'fresh', age_seconds: 30, refresh_interval_seconds: 3600 }
     else if (url.pathname.endsWith('/history')) body = [{ id: 1, event_type: 'content_changed', occurred_at: '2027-01-02T00:00:00Z', content_hash: 'qualification-hash' }]
+    else if (url.pathname.endsWith('/commands')) {
+      const request = JSON.parse(route.request().postData() || '{}')
+      body = request.action === 'preview'
+        ? { status: 'preview_ready', command: 'search', text: request.text, explanation: 'Search indexed observations.', slots: { query: 'water' }, session_id: 'qualification-session', confirmation_token: 'qualification-token', expires_at: '2027-01-02T00:05:00Z' }
+        : request.action === 'confirm'
+          ? { status: 'executed', command: 'search', session_id: request.session_id, result: [] }
+          : { status: 'cancelled', command: 'search', session_id: request.session_id }
+    }
     else if (url.pathname.endsWith('/items')) body = []
     else if (url.pathname.endsWith('/clusters') || url.pathname.endsWith('/entities')) body = []
     else if (url.pathname.endsWith('/graph')) body = { relationships: [] }
@@ -46,7 +66,12 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded', timeout: browserTimeout })
   await page.waitForTimeout(1000)
   await page.getByText('Synoptic', { exact: true }).first().waitFor()
-  await page.getByRole('button', { name: 'Speak a command' }).waitFor()
+  const voiceButton = page.getByRole('button', { name: 'Speak a command' })
+  await voiceButton.waitFor()
+  await voiceButton.click()
+  await page.getByRole('dialog', { name: 'Voice command preview' }).waitFor()
+  await page.getByRole('button', { name: 'Confirm command' }).click()
+  await page.getByText('Executed: search', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Routes' }).click()
   await page.getByText('LIVE SPATIAL PLANNING', { exact: true }).waitFor()
   await page.getByRole('button', { name: 'Sources', exact: true }).first().click()

@@ -11795,9 +11795,9 @@ These are foundations, not proof that the full platform requirements are complet
 
 ### Confirmed reconciliation defects
 
-P0-001 — Source-kind contract mismatch. The source catalog contains atom entries, while schemas do not accept atom consistently. Public-data metadata advertises weather and FIRMS, but the connector dispatcher and source schemas do not make those paths executable.
+P0-001 — Source-kind contract mismatch. The source catalog contains atom entries, while schemas do not accept atom consistently. Public-data metadata advertises weather and FIRMS, but the connector dispatcher and source schemas do not make those paths executable. **Resolved in the connector-contract batch:** `atom` is an explicit feed dispatch kind, `firms` is accepted by both source schemas, and weather/FIRMS URL configuration is validated and dispatched through their public-data implementations.
 
-P0-002 — ReliefWeb is advertised but the dispatcher supplies no required app name, so the normal path fails deterministically.
+P0-002 — ReliefWeb is advertised but the dispatcher supplies no required app name, so the normal path fails deterministically. **Resolved in the connector-contract batch:** `appname` is parsed from the source URL and omission fails before network access with a typed configuration error. The required source URL form is `https://api.reliefweb.int/v1/reports?appname=<registered-app-name>`.
 
 P0-003 — Unexpected ingestion exceptions can leave the collection lock and ingestion run unfinished because cleanup is not exception-safe.
 
@@ -11823,7 +11823,7 @@ P0-013 — There are no browser, frontend, Docker runtime, installed-package, mi
 
 P0-014 — Frontend labels offline mode as cached/queued operation, but there is no offline data store, API cache, sync queue, conflict resolution, or queued mutation implementation.
 
-P0-015 — Browser voice commands execute final speech automatically without confirmation, command preview, stale-session protection, cancellation, or voice audit.
+P0-015 — COMPLETE: browser voice commands now require preview and explicit confirmation, enforce stale-session protection and cancellation, and record a workspace-scoped audit trail. See the P0-015 completion record below.
 
 P0-016 — Frontend labels data live although the implementation is polling/manual-refresh based and has no SSE/WebSocket update path.
 
@@ -19564,7 +19564,7 @@ P0-013 — There are no browser, frontend, Docker runtime, installed-package, mi
 
 P0-014 — Frontend labels offline mode as cached/queued operation, but there is no offline data store, API cache, sync queue, conflict resolution, or queued mutation implementation.
 
-P0-015 — Browser voice commands execute final speech automatically without confirmation, command preview, stale-session protection, cancellation, or voice audit.
+P0-015 — COMPLETE: browser voice commands now require preview and explicit confirmation, enforce stale-session protection and cancellation, and record a workspace-scoped audit trail. See the P0-015 completion record below.
 
 P0-016 — Frontend labels data live although the implementation is polling/manual-refresh based and has no SSE/WebSocket update path.
 
@@ -19718,7 +19718,7 @@ P0-013 — There are no browser, frontend, Docker runtime, installed-package, mi
 
 P0-014 — Frontend labels offline mode as cached/queued operation, but there is no offline data store, API cache, sync queue, conflict resolution, or queued mutation implementation.
 
-P0-015 — Browser voice commands execute final speech automatically without confirmation, command preview, stale-session protection, cancellation, or voice audit.
+P0-015 — COMPLETE: browser voice commands now require preview and explicit confirmation, enforce stale-session protection and cancellation, and record a workspace-scoped audit trail. See the P0-015 completion record below.
 
 P0-016 — Frontend labels data live although the implementation is polling/manual-refresh based and has no SSE/WebSocket update path.
 
@@ -23577,3 +23577,40 @@ configured refresh interval and latest successful collection. Regression
 coverage is complete and the local backend suite reports 121 passed. Broader
 source-diff presentation and staleness UI remain separate work; this backend
 slice is closed.
+
+## P0-015 — Browser voice-command safety
+
+Status: Implemented and tested. Phase 0 remains active; this item does not
+unlock Phase 1.
+
+Browser speech recognition never executes a transcript automatically. It sends
+recognized text to the canonical `/commands` endpoint as a preview. The API
+creates a short-lived, single-use command session and returns the interpreted
+intent, slots, explanation, expiry, and one-time confirmation token. The browser
+shows that preview and provides explicit Confirm and Cancel actions. Confirmation
+reuses the canonical command executor used by typed/API commands.
+
+The server rejects missing, invalid, already-consumed, expired, cross-workspace,
+or text-mismatched sessions. Cancellation is persisted and cannot be replayed.
+Preview, cancellation, rejection, expiry, confirmation, execution, and failure
+events are stored in workspace-scoped `command_audit_events` and exposed through
+the command-audit API. Tokens are stored only as hashes; no audio is stored.
+
+Acceptance evidence: backend tests cover preview isolation, canonical
+confirmation, replay rejection, cancellation, stale-text rejection, expiry, and
+audit reads; browser qualification stubs speech input and verifies preview plus
+explicit confirmation; frontend tests and the production build pass.
+
+## Consolidated Phase 0 batch — connector, voice safety, deployment, and UI integrity
+
+The live implementation now reconciles the connector catalog/schema/dispatcher
+contracts for Atom, weather, FIRMS, and ReliefWeb; adds safe preview-confirm-
+cancel voice sessions with expiry, replay protection, stale-text/workspace
+protection, and audit records; hardens Docker/Debian/dependency/version/PID/
+migration/backup/restore/CI deployment paths; and exposes source freshness and
+history in the Sources view while surfacing analysis subsystem failures.
+
+Local evidence: 134 backend tests passed; frontend tests/build, Python
+compilation, deployment qualification, database migration/backup/restore, and
+archive checks passed. This batch is not marked closed until its single
+post-publication GitHub qualification workflow passes. Phase 1 remains locked.

@@ -26,7 +26,7 @@ class Workspace(BaseModel):
 class SourceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     url: HttpUrl
-    kind: Literal["rss", "atom", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "weather", "json_api", "repository", "webhook", "calendar", "telemetry", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "xlsx", "pptx", "zip", "file"] = "rss"
+    kind: Literal["rss", "atom", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "weather", "firms", "json_api", "repository", "webhook", "calendar", "telemetry", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "xlsx", "pptx", "zip", "file"] = "rss"
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
@@ -45,7 +45,7 @@ class SourceCreate(BaseModel):
 class SourceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     url: HttpUrl | None = None
-    kind: Literal["rss", "atom", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "weather", "json_api", "repository", "webhook", "calendar", "telemetry", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "xlsx", "pptx", "zip", "file"] | None = None
+    kind: Literal["rss", "atom", "webpage", "gdelt", "google_news", "usgs", "gdacs", "reliefweb", "weather", "firms", "json_api", "repository", "webhook", "calendar", "telemetry", "auto", "csv", "xml", "cap", "sitemap", "text", "markdown", "json", "xlsx", "pptx", "zip", "file"] | None = None
     publisher_country: str | None = Field(default=None, min_length=2, max_length=3)
     coverage_countries: list[str] | None = None
     languages: list[str] | None = None
@@ -183,6 +183,9 @@ class ResearchQuestionCreate(BaseModel):
 class CommandRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2_000)
     confirm: bool = False
+    action: str = Field(default="execute", pattern="^(execute|preview|confirm|cancel)$")
+    session_id: str | None = Field(default=None, max_length=64)
+    confirmation_token: str | None = Field(default=None, max_length=256)
 
 
 class IngestionResult(BaseModel):

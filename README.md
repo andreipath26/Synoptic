@@ -841,7 +841,7 @@ Build the installer from the repository:
 Install and launch it:
 
 ~~~bash
-sudo apt install ./synoptic_0.1.0_all.deb
+sudo apt install ./synoptic_0.2.0_$(dpkg --print-architecture).deb
 synoptic
 ~~~
 
@@ -851,6 +851,28 @@ used by the headless deployment and opens the bundled GUI in an application
 window when Chromium or Google Chrome is available, otherwise in the default
 browser. The exact GUI target is documented in
 [docs/design/SYNOPTIC_UI_REFERENCE.md](docs/design/SYNOPTIC_UI_REFERENCE.md).
+
+The Debian package is architecture-specific because it vendors the locked
+Python runtime dependencies. It is built with `SOURCE_DATE_EPOCH` metadata
+normalisation and rejects `DEB_ARCH=all`. The launcher uses an atomic PID file,
+`flock`, and `/proc` start-time verification so stale or reused PIDs cannot be
+treated as a running Synoptic server.
+
+### Database migration and backups
+
+Container startup runs the schema migration command before serving requests.
+For a desktop or manually managed installation, use the same deterministic
+command explicitly:
+
+~~~bash
+python scripts/manage_database.py migrate "$SYNOPTIC_DATABASE"
+python scripts/manage_database.py backup "$SYNOPTIC_DATABASE" ./synoptic-backup.db
+python scripts/manage_database.py restore ./synoptic-backup.db "$SYNOPTIC_DATABASE" --force
+~~~
+
+Backups and restores are integrity-checked and use a temporary file followed by
+an atomic replacement. The Docker and Debian deployment paths use the same
+locked runtime/document dependency set from `requirements.lock`.
 
 
 ## God’s Eye View integration roadmap

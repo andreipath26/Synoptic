@@ -1,4 +1,6 @@
-from app.services.public_data import fetch_json_records, fetch_reliefweb, fetch_weather
+import pytest
+
+from app.services.public_data import PublicDataConfigurationError, fetch_json_records, fetch_reliefweb, fetch_weather
 
 
 class Response:
@@ -38,6 +40,11 @@ def test_reliefweb_requires_explicit_appname_and_uses_it() -> None:
     result = fetch_reliefweb(appname="synoptic-test", request_get=request_get)
     assert len(result.items) == 1
     assert calls == [{"appname": "synoptic-test", "limit": 100}]
+
+
+def test_reliefweb_without_appname_fails_before_network() -> None:
+    with pytest.raises(PublicDataConfigurationError, match="appname"):
+        fetch_reliefweb(appname=None, request_get=lambda *args, **kwargs: pytest.fail("network must not be called"))
 
 
 def test_weather_normalization_is_deterministic() -> None:

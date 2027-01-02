@@ -11,7 +11,15 @@ from urllib.parse import parse_qs, urlparse
 
 from app.services.rss import FeedItem, fetch_feed, fetch_gdelt_events
 from app.services.web import fetch_webpage
-from app.services.public_data import PublicDataConfigurationError, fetch_gdacs, fetch_reliefweb, fetch_usgs, fetch_weather, fetch_json_records
+from app.services.public_data import (
+    PublicDataConfigurationError,
+    fetch_firms,
+    fetch_gdacs,
+    fetch_json_records,
+    fetch_reliefweb,
+    fetch_usgs,
+    fetch_weather,
+)
 from app.services.universal import fetch_universal
 from app.services.local_files import ingest_local_file
 from app.services.media import fetch_media
@@ -44,19 +52,32 @@ def collect_source(source, *, feed_fetcher=fetch_feed, gdelt_fetcher=fetch_gdelt
     if kind == "gdacs":
         result = fetch_gdacs()
         return ConnectorResult(result.items, raw_payload=result.raw_payload)
+    query = parse_qs(urlparse(source["url"]).query)
     if kind == "reliefweb":
-        appname = parse_qs(urlparse(source["url"]).query).get("appname", [None])[0]
+        appname = query.get("appname", [None])[0]
         result = fetch_reliefweb(appname=appname)
         return ConnectorResult(result.items, raw_payload=result.raw_payload)
     if kind == "weather":
-        query = parse_qs(urlparse(source["url"]).query)
         try:
-            latitude = float(query["latitude"][0])
-            longitude = float(query["longitude"][0])
+            latitude = float(query.get("latitude", query.get("lat", [None]))[0])
+            longitude = float(query.get("longitude", query.get("lon", [None]))[0])
             forecast_days = int(query.get("forecast_days", [3])[0])
         except (KeyError, TypeError, ValueError, IndexError) as exc:
-            raise PublicDataConfigurationError("Weather sources require latitude, longitude, and optional forecast_days query parameters") from exc
+            raise PublicDataConfigurationError(
+                "Weather sources require latitude/longitude (or lat/lon) and optional forecast_days query parameters"
+            ) from exc
         result = fetch_weather(latitude=latitude, longitude=longitude, forecast_days=forecast_days)
+        return ConnectorResult(result.items, raw_payload=result.raw_payload)
+    if kind == "firms":
+        try:
+            map_key = query.get("map_key", [None])[0]
+            bbox = tuple(float(query[key][0]) for key in ("west", "south", "east", "north"))
+            days = int(query.get("days", [1])[0])
+        except (KeyError, TypeError, ValueError, IndexError) as exc:
+            raise PublicDataConfigurationError(
+                "FIRMS sources require map_key, west, south, east, north, and optional days query parameters"
+            ) from exc
+        result = fetch_firms(map_key=map_key, bbox=bbox, days=days)
         return ConnectorResult(result.items, raw_payload=result.raw_payload)
     if source["modality"] in {"audio", "video"}:
         items, raw_payload = fetch_media(source["url"])
@@ -83,6 +104,8 @@ def collect_source(source, *, feed_fetcher=fetch_feed, gdelt_fetcher=fetch_gdelt
         response.raise_for_status()
         payload = response.json()
         return ConnectorResult(normalize_telemetry(payload, source_url=source["url"]), raw_payload=response.text)
+    if kind not in {"rss", "atom", "google_news"}:
+        raise PublicDataConfigurationError(f"Unsupported connector kind: {kind}")
     response = feed_fetcher(
         source["url"],
         etag=source["etag"],
