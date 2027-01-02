@@ -205,3 +205,7 @@ The schema/evidence batch is now qualified: migration tests, multiple evidence
 locations, and the plural locations API are covered; the full local suite is
 116 passed, and GitHub Actions runs 193–195 passed. G0 remains OPEN for the
 remaining Phase 0 work.
+
+The ingestion transaction batch is now recorded: local suite 117 passed, and
+the transactional rollback regression is covered. GitHub qualification runs
+197 and 199 passed; run 198 is still completing. G0 remains OPEN.

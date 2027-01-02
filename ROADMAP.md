@@ -23538,3 +23538,13 @@ Still open before G0:
 - explicit resolution of any remaining connector and deployment findings.
 
 Phase 1 remains blocked.
+
+## Phase 0 qualification update — 2027-01-02T00:50Z
+
+Source ingestion is now transactional per source: raw observation creation,
+health events, normalized items, provenance, source state, and scheduled-job
+state commit together or roll back together. A forced-processing-failure
+regression test verifies that raw observations, items, and health events are
+not left behind. The complete local suite reports 117 passed; qualification
+runs 197 and 199 passed, with run 198 still completing. G0 remains OPEN for
+the remaining Phase 0 work.
