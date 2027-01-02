@@ -71,7 +71,7 @@
     "docker-compose.yml": "f3afad8fb88a9fb9a1dcf21deb248a58926e05102352039b8a4e280ddc5997ef",
     "docs/design/SYNOPTIC_UI_REFERENCE.md": "07152d75fa37201de72c8405d5088fb7f88cd08b09a0c28f6ff99d0007dd61ee",
     "docs/design/synoptic-ui-reference.webp": "933b759477cf62d60b5b16979bb916f05478022cae265a97a9a0ae79ec3c1076",
-    "frontend/browser-qualification.mjs": "8f20e4ba803464289317d4aa331413b00d038532e4b98105a5e027566464682e",
+    "frontend/browser-qualification.mjs": "b83b478edd16655ecac46f2a873ff9a2de2a9e0a7e2d31f3cb56974bd9e11097",
     "frontend/index.html": "eb4a7769114aba8db991442d4588fe700f4c4e026785522f60778d7515a84eba",
     "frontend/package-lock.json": "fc93b108ab7c92dd5152fbbbf2a5bfa20f3c45cb23185e1d424fdfd99dbed48a",
     "frontend/package.json": "d9034cb5eac576da4b2799c85f8067886f0af119a778af4c805de38309d4523a",

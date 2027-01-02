@@ -21,6 +21,8 @@ try {
 
   const browser = await chromium.launch({
     headless: true,
+    timeout: browserTimeout,
+    args: ['--no-sandbox', '--disable-dev-shm-usage'],
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
   })
   const context = await browser.newContext()
