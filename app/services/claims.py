@@ -188,13 +188,10 @@ def create_evidence_location(
     columns = ["evidence_id", "locator_type", *location.keys(), "locator_hash"]
     values = [evidence_id, locator_type, *location.values(), hashlib.sha256(canonical.encode()).hexdigest()]
     placeholders = ", ".join("?" for _ in columns)
-    try:
-        cursor = db.execute(
-            f"INSERT INTO evidence_locations ({', '.join(columns)}) VALUES ({placeholders})",
-            values,
-        )
-    except sqlite3.IntegrityError as exc:
-        raise ValueError("evidence already has a location") from exc
+    cursor = db.execute(
+        f"INSERT INTO evidence_locations ({', '.join(columns)}) VALUES ({placeholders})",
+        values,
+    )
     row = db.execute("SELECT * FROM evidence_locations WHERE id = ?", (cursor.lastrowid,)).fetchone()
     return EvidenceLocation(**_row_dict(row))
 
@@ -202,6 +199,16 @@ def create_evidence_location(
 def get_evidence_location(db: sqlite3.Connection, evidence_id: int) -> EvidenceLocation | None:
     row = db.execute("SELECT * FROM evidence_locations WHERE evidence_id = ?", (evidence_id,)).fetchone()
     return None if row is None else EvidenceLocation(**_row_dict(row))
+
+
+def list_evidence_locations(db: sqlite3.Connection, evidence_id: int) -> list[EvidenceLocation]:
+    return [
+        EvidenceLocation(**_row_dict(row))
+        for row in db.execute(
+            "SELECT * FROM evidence_locations WHERE evidence_id = ? ORDER BY id",
+            (evidence_id,),
+        )
+    ]
 
 
 def link_claim_evidence(
