@@ -9,6 +9,7 @@ from app.services.claims import (
     create_claim,
     create_evidence_location,
     get_evidence_location,
+    list_evidence_locations,
     link_claim_evidence,
     list_annotations,
     refresh_verification_status,
@@ -72,6 +73,9 @@ def test_exact_evidence_location_preserves_structured_offsets_and_hash(tmp_path,
     assert stored is not None
     assert stored.to_dict()["line_start"] == 10
     assert stored.to_dict()["region"] == {"height": 0.4, "width": 0.3, "x": 0.1, "y": 0.2}
+    second = create_evidence_location(db, evidence, "timestamp", timestamp_start=12.5, timestamp_end=18.0)
+    assert second.id != location.id
+    assert [row.locator_type for row in list_evidence_locations(db, evidence)] == ["document_range", "timestamp"]
     with pytest.raises(ValueError, match="must not be greater"):
         create_evidence_location(db, evidence, "text", line_start=3, line_end=1)
 
