@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { recordsFromCsv, normalizeSourceRecord } from './import-utils.js'
 import { render } from 'preact'
 import './styles.css'
 
@@ -59,8 +60,8 @@ function LivePanel({ items, sources }) {
   const latest = items[0]
   const source = latest ? sources.find(item => item.id === latest.source_id) : null
   return <section className="panel live-panel">
-    <header><h2>Latest source item</h2><span className="live-dot"><i /> Live data</span></header>
-    {latest ? <button className="live-preview" onClick={() => window.open(latest.url, '_blank', 'noopener,noreferrer')}><span className="live-badge">NEW</span><div className="play">↗</div><div className="live-caption"><b>{latest.title}</b><small>{source?.name || 'Unknown source'} · Open original</small></div></button> : <div className="live-preview empty-state"><span>No live items collected yet.</span></div>}
+    <header><h2>Latest collected observation</h2><span className="live-dot"><i /> Collection status</span></header>
+    {latest ? <button className="live-preview" onClick={() => window.open(latest.url, '_blank', 'noopener,noreferrer')}><span className="live-badge">NEW</span><div className="play">↗</div><div className="live-caption"><b>{latest.title}</b><small>{source?.name || 'Unknown source'} · Open original</small></div></button> : <div className="live-preview empty-state"><span>No collected observations yet.</span></div>}
     <div className="live-footer"><span>{sources.length} configured source{sources.length === 1 ? '' : 's'}</span><span>{items.length} collected item{items.length === 1 ? '' : 's'}</span></div>
   </section>
 }
@@ -68,7 +69,7 @@ function LivePanel({ items, sources }) {
 function Timeline({ items }) {
   const events = [...items].sort((a, b) => String(a.published_at || a.collected_at || '').localeCompare(String(b.published_at || b.collected_at || ''))).slice(-5).reverse()
   return <section className="panel timeline-panel">
-    <header><h2>Timeline — collected developments</h2><span className="panel-subtitle">Latest five records</span></header>
+    <header><h2>Timeline — collected developments</h2><span className="panel-subtitle">Latest five collected records</span></header>
     {events.length ? <div className="timeline"><div className="timeline-line" />{events.map((item, i) => <button className={`timeline-event e${i}`} key={item.id} onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><span className="timeline-dot" /><small>{item.published_at || item.collected_at}</small><b>{item.title}</b></button>)}</div> : <div className="empty-state"><span>No timeline events yet.</span></div>}
   </section>
 }
@@ -98,11 +99,108 @@ function WorkspaceDialog({ onClose, onSaved }) {
 function VoiceCommand({ workspaceId }) {
   const [listening, setListening] = useState(false)
   const [transcript, setTranscript] = useState('')
+  const [pendingCommand, setPendingCommand] = useState('')
   const [result, setResult] = useState('')
-  const run = async (text) => { if (!workspaceId || !text.trim()) return; try { const response = await fetch(`/api/workspaces/${workspaceId}/commands`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.detail || 'Command failed'); setResult(body.status === 'ok' ? `Executed: ${body.command}` : body.explanation || body.status) } catch (error) { setResult(error.message) } }
-  const listen = () => { const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SpeechRecognition) { setResult('Browser speech recognition is unavailable. Type the command in the search box.'); return } const recognition = new SpeechRecognition(); recognition.lang = navigator.language || 'en-US'; recognition.interimResults = true; recognition.onstart = () => { setListening(true); setResult('') }; recognition.onresult = event => { const text = Array.from(event.results).map(item => item[0].transcript).join(''); setTranscript(text); if (event.results[event.results.length - 1].isFinal) run(text) }; recognition.onerror = () => { setListening(false); setResult('Speech recognition failed; no audio was stored.') }; recognition.onend = () => setListening(false); recognition.start() }
-  return <div className="voice-command"><button className={`voice-button ${listening ? 'listening' : ''}`} onClick={listen} aria-label="Speak a command">{listening ? '●' : '🎙'}</button>{transcript && <span className="voice-transcript" title={result}>{transcript}</span>}</div>
+  const recognitionRef = useRef(null)
+  const sessionRef = useRef(0)
+
+  const cancel = () => {
+    sessionRef.current += 1
+    recognitionRef.current?.abort?.()
+    recognitionRef.current = null
+    setListening(false)
+    setPendingCommand('')
+    setResult('Voice command cancelled. Nothing was executed.')
+  }
+
+  const run = async () => {
+    const command = pendingCommand.trim()
+    if (!workspaceId || !command) return
+    const session = sessionRef.current
+    setPendingCommand('')
+    setResult('Executing the confirmed command…')
+    try {
+      const response = await fetch(`/api/workspaces/${workspaceId}/commands`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: command }),
+      })
+      const body = await response.json().catch(() => ({}))
+      if (session !== sessionRef.current) return
+      if (!response.ok) throw new Error(body.detail || 'Command failed')
+      setResult(body.status === 'ok' ? `Executed: ${body.command}` : body.explanation || body.status)
+    } catch (error) {
+      if (session === sessionRef.current) setResult(error.message)
+    }
+  }
+
+  const listen = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      setResult('Browser speech recognition is unavailable. Type the command in the search box.')
+      return
+    }
+    cancel()
+    const session = sessionRef.current
+    const recognition = new SpeechRecognition()
+    recognitionRef.current = recognition
+    recognition.lang = navigator.language || 'en-US'
+    recognition.interimResults = true
+    recognition.onstart = () => { if (session === sessionRef.current) { setListening(true); setResult('') } }
+    recognition.onresult = event => {
+      if (session !== sessionRef.current) return
+      const text = Array.from(event.results).map(item => item[0].transcript).join('')
+      setTranscript(text)
+      if (event.results[event.results.length - 1].isFinal) {
+        setListening(false)
+        recognitionRef.current = null
+        setPendingCommand(text.trim())
+        setResult('Preview only. Confirm this exact command before it is sent to Synoptic.')
+      }
+    }
+    recognition.onerror = () => {
+      if (session === sessionRef.current) {
+        setListening(false)
+        recognitionRef.current = null
+        setResult('Speech recognition failed; no audio was stored and no command was executed.')
+      }
+    }
+    recognition.onend = () => { if (session === sessionRef.current) setListening(false) }
+    recognition.start()
+  }
+
+  return <div className="voice-command" aria-live="polite">
+    <button className={`voice-button ${listening ? 'listening' : ''}`} onClick={listen} aria-label={listening ? 'Listening for a command' : 'Speak a command'} disabled={listening}>{listening ? '●' : '🎙'}</button>
+    {transcript && <span className="voice-transcript" title={result}>{transcript}</span>}
+    {pendingCommand && <div className="voice-confirmation" role="dialog" aria-label="Confirm voice command">
+      <strong>Command preview</strong>
+      <code>{pendingCommand}</code>
+      <span>No action has run yet. The confirmed text will use Synoptic’s deterministic command endpoint.</span>
+      <div><button className="primary" onClick={run}>Confirm and execute</button><button className="secondary" onClick={cancel}>Cancel</button></div>
+    </div>}
+    {result && <span className="voice-result">{result}</span>}
+  </div>
 }
+function SubsystemStatus({ errors }) {
+  const entries = Object.entries(errors || {})
+  if (!entries.length) return null
+  return <section className="runtime-banner runtime-warning" role="status">
+    <strong>Some workspace data is unavailable.</strong>
+    <ul>{entries.map(([name, message]) => <li key={name}><b>{name}:</b> {message}</li>)}</ul>
+    <span>Other loaded data remains visible; retry the workspace or inspect the affected subsystem.</span>
+  </section>
+}
+
+function ManifestReport({ report }) {
+  if (!report) return null
+  return <section className="runtime-banner runtime-warning manifest-report" role="status">
+    <strong>Source manifest import report</strong>
+    <span>{report.imported} imported, {report.failed} failed, {report.total} valid source record{report.total === 1 ? '' : 's'} processed.</span>
+    {report.errors?.length > 0 && <ul>{report.errors.slice(0, 8).map((error, index) => <li key={index}>{error.row ? `Row ${error.row}: ` : ''}{error.message}</li>)}</ul>}
+    {report.errors?.length > 8 && <span>…and {report.errors.length - 8} more reported errors.</span>}
+  </section>
+}
+
 
 function SearchResults({ results, query, onClose }) {
   if (!query) return null
@@ -161,7 +259,7 @@ function WorldView({ items, health, sources, apiConnected, onViewSources }) {
   const visible = filter === 'All' ? items : items.filter(item => (item.observation_type || '').toLowerCase() === filter.toLowerCase())
   const viewAll = () => { setFilter('All'); document.getElementById('activity-stream')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
   return <main className="dashboard-grid world-grid">
-    <div className="metrics"><Metric value={visible.length} label="Visible" tone="cyan" delta="live" /><Metric value={visible.filter(item => item.observation_type === 'event').length} label="Events" tone="amber" delta="collected" /><Metric value={items.length} label="Collected" tone="cyan" delta="total" /><Metric value={health.filter(source => !source.consecutive_failures).length} label="Sources healthy" tone="green" delta={health.length ? `${Math.round((health.filter(source => !source.consecutive_failures).length / health.length) * 100)}%` : '—'} /></div>
+    <div className="metrics"><Metric value={visible.length} label="Visible observations" tone="cyan" delta="collected" /><Metric value={visible.filter(item => item.observation_type === 'event').length} label="Events" tone="amber" delta="collected" /><Metric value={items.length} label="Collected" tone="cyan" delta="total" /><Metric value={health.filter(source => !source.consecutive_failures).length} label="Sources healthy" tone="green" delta={health.length ? `${Math.round((health.filter(source => !source.consecutive_failures).length / health.length) * 100)}%` : '—'} /></div>
     <section id="activity-stream" className="panel activity-panel"><header><h2>Latest activity</h2><div className="filters"><button className={filter === 'All' ? 'active-filter' : ''} onClick={() => setFilter('All')}>All</button><button className={filter === 'text' ? 'active-filter' : ''} onClick={() => setFilter('text')}>Text</button><button className={filter === 'event' ? 'active-filter' : ''} onClick={() => setFilter('event')}>Events</button></div></header><div>{visible.length ? visible.map(item => <ActivityCard item={item} key={item.id} />) : <div className="empty-state"><b>No collected observations</b><span>Run an update or add a source to begin.</span></div>}</div></section>
     <div className="right-rail"><ChangedPanel items={items} onViewAll={viewAll} /><TopicActivity items={items} /><LivePanel items={items} sources={sources} /><SourceHealth health={health} apiConnected={apiConnected} onViewSources={onViewSources} /></div>
     <Timeline items={items} />
@@ -169,7 +267,7 @@ function WorldView({ items, health, sources, apiConnected, onViewSources }) {
 }
 
 function CommandCenter({ items, health, workspace, apiConnected, onViewSources, analysis, onRebuildAnalysis }) {
-  return <main className="dashboard-grid command-grid"><div className="metrics"><Metric value={workspace?.topics?.length || 0} label="Tracked topics" tone="cyan" delta="workspace" /><Metric value={items.length} label="Visible observations" tone="amber" delta="live" /><Metric value={health.length} label="Configured sources" tone="cyan" delta="ready" /><Metric value={analysis?.entities?.length || 0} label="Graph entities" tone="green" delta={`${analysis?.clusters?.length || 0} clusters`} /></div><section className="panel activity-panel command-stream"><header><h2>Evidence stream</h2><span className="panel-subtitle">Live collected records</span></header>{items.slice(0, 10).map(item => <ActivityCard item={item} key={item.id} />)}</section><section className="panel alert-queue"><header><h2>Event / alert queue</h2><span className="queue-count">{items.filter(item => item.observation_type === 'event').length}</span></header>{items.filter(item => item.observation_type === 'event').slice(0, 5).map(item => <button className="changed-row" key={item.id} onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><span>!</span><p><b>{item.title}</b><small>{item.published_at || item.collected_at}</small></p></button>)}{!items.some(item => item.observation_type === 'event') && <div className="empty-state"><span>No event records collected.</span></div>}</section><section className="panel"><header><div><h2>Deterministic analysis</h2><span className="panel-subtitle">Explainable clusters and named entities from collected material</span></div><button className="secondary" onClick={onRebuildAnalysis}>Rebuild analysis</button></header><div className="provenance"><p><span className="status-dot healthy" />{analysis?.clusters?.length || 0} event clusters</p><p><span className="status-dot healthy" />{analysis?.entities?.length || 0} graph entities</p><p><span className="status-dot healthy" />{analysis?.relationships?.length || 0} entity relationships</p></div></section><Timeline items={items} /><SourceHealth health={health} apiConnected={apiConnected} onViewSources={onViewSources} /></main>
+  return <main className="dashboard-grid command-grid"><div className="metrics"><Metric value={workspace?.topics?.length || 0} label="Tracked topics" tone="cyan" delta="workspace" /><Metric value={items.length} label="Visible observations" tone="amber" delta="live" /><Metric value={health.length} label="Configured sources" tone="cyan" delta="ready" /><Metric value={analysis?.entities?.length || 0} label="Graph entities" tone="green" delta={`${analysis?.clusters?.length || 0} clusters`} /></div><section className="panel activity-panel command-stream"><header><h2>Evidence stream</h2><span className="panel-subtitle">Collected records from the latest refresh</span></header>{items.slice(0, 10).map(item => <ActivityCard item={item} key={item.id} />)}</section><section className="panel alert-queue"><header><h2>Event suggestions</h2><span className="queue-count">{items.filter(item => item.observation_type === 'event').length}</span></header>{items.filter(item => item.observation_type === 'event').slice(0, 5).map(item => <button className="changed-row" key={item.id} onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><span>!</span><p><b>{item.title}</b><small>{item.published_at || item.collected_at}</small></p></button>)}{!items.some(item => item.observation_type === 'event') && <div className="empty-state"><span>No event suggestions collected. Synoptic has no alert subsystem yet.</span></div>}</section><section className="panel"><header><div><h2>Deterministic analysis</h2><span className="panel-subtitle">Explainable clusters and named entities from collected material</span></div><button className="secondary" onClick={onRebuildAnalysis}>Rebuild analysis</button></header><div className="provenance"><p><span className="status-dot healthy" />{analysis?.clusters?.length || 0} event clusters</p><p><span className="status-dot healthy" />{analysis?.entities?.length || 0} graph entities</p><p><span className="status-dot healthy" />{analysis?.relationships?.length || 0} entity relationships</p></div></section><Timeline items={items} /><SourceHealth health={health} apiConnected={apiConnected} onViewSources={onViewSources} /></main>
 }
 
 function ResearchDesk({ packet, query, setQuery, onRun, loading, error, onViewSources }) {
@@ -202,16 +300,129 @@ function App() {
   const [researchError, setResearchError] = useState('')
   const [workspaceError, setWorkspaceError] = useState('')
   const [analysis, setAnalysis] = useState({ clusters: [], entities: [], relationships: [] })
+  const [subsystemErrors, setSubsystemErrors] = useState({})
+  const [manifestReport, setManifestReport] = useState(null)
   const [showWorkspaceDialog, setShowWorkspaceDialog] = useState(false)
+  const fetchJson = async url => {
+    try {
+      const response = await fetch(url)
+      const body = await response.json().catch(() => null)
+      return { ok: response.ok, status: response.status, body, error: response.ok ? null : (body?.detail || `HTTP ${response.status}`) }
+    } catch (error) {
+      return { ok: false, status: 0, body: null, error: error.message }
+    }
+  }
   const applyApiData = (itemData, sourceData = sources) => setItems([...itemData].sort((a, b) => String(b.published_at || b.collected_at || '').localeCompare(String(a.published_at || a.collected_at || ''))).map(item => ({ ...item, source: sourceData.find(source => source.id === item.source_id)?.name || `Source ${item.source_id}`, time: item.published_at || item.collected_at, tags: item.matched_topics || [], priority: 'Normal', icon: '◇' })))
-  const loadWorkspace = async (id) => { const [itemResponse, healthResponse, sourceResponse, clusterResponse, entityResponse, graphResponse] = await Promise.all([fetch(`/api/workspaces/${id}/items`), fetch(`/api/workspaces/${id}/sources/health`), fetch(`/api/workspaces/${id}/sources`), fetch(`/api/workspaces/${id}/clusters`), fetch(`/api/workspaces/${id}/entities`), fetch(`/api/workspaces/${id}/graph`)]); const loadedSources = sourceResponse.ok ? await sourceResponse.json() : []; if (sourceResponse.ok) setSources(loadedSources); if (itemResponse.ok) applyApiData(await itemResponse.json(), loadedSources); if (healthResponse.ok) setHealth(await healthResponse.json()); setAnalysis({ clusters: clusterResponse.ok ? await clusterResponse.json() : [], entities: entityResponse.ok ? await entityResponse.json() : [], relationships: graphResponse.ok ? (await graphResponse.json()).relationships || [] : [] }); if (!itemResponse.ok || !healthResponse.ok || !sourceResponse.ok) throw new Error('Synoptic API returned an error while loading this workspace') }
+  const loadWorkspace = async id => {
+    const resources = await Promise.all([
+      ['items', `/api/workspaces/${id}/items`],
+      ['source health', `/api/workspaces/${id}/sources/health`],
+      ['sources', `/api/workspaces/${id}/sources`],
+      ['clusters', `/api/workspaces/${id}/clusters`],
+      ['entities', `/api/workspaces/${id}/entities`],
+      ['relationships', `/api/workspaces/${id}/graph`],
+    ].map(async ([name, url]) => [name, await fetchJson(url)]))
+    const result = Object.fromEntries(resources)
+    const errors = Object.fromEntries(resources.filter(([, value]) => !value.ok).map(([name, value]) => [name, value.error || `HTTP ${value.status}`]))
+    setSubsystemErrors(errors)
+    const loadedSources = result.sources.ok && Array.isArray(result.sources.body) ? result.sources.body : null
+    if (loadedSources) setSources(loadedSources)
+    if (result.items.ok && Array.isArray(result.items.body)) applyApiData(result.items.body, loadedSources || sources)
+    if (result['source health'].ok && Array.isArray(result['source health'].body)) setHealth(result['source health'].body)
+    setAnalysis({
+      clusters: result.clusters.ok && Array.isArray(result.clusters.body) ? result.clusters.body : [],
+      entities: result.entities.ok && Array.isArray(result.entities.body) ? result.entities.body : [],
+      relationships: result.relationships.ok ? (result.relationships.body?.relationships || []) : [],
+    })
+    if (errors.items || errors['source health'] || errors.sources) throw new Error('Core Synoptic workspace data is unavailable; see the subsystem status details.')
+  }
   const rebuildAnalysis = async () => { if (!workspaceId) return; try { const response = await fetch(`/api/workspaces/${workspaceId}/analysis/rebuild`, { method: 'POST' }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.detail || 'Analysis rebuild failed'); await loadWorkspace(workspaceId) } catch (error) { window.alert(error.message) } }
   const update = async () => { setSyncing(true); try { if (!workspaceId) throw new Error('No workspace is selected'); const response = await fetch(`/api/workspaces/${workspaceId}/ingest`, { method: 'POST' }); if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.detail || 'Collection failed') } await loadWorkspace(workspaceId) } catch (error) { window.alert(error.message) } finally { setSyncing(false) } }
   const deleteSource = async (source) => { if (!window.confirm(`Delete ${source.name}? Collected items from this source will also be removed.`)) return; try { const response = await fetch(`/api/workspaces/${workspaceId}/sources/${source.id}`, { method: 'DELETE' }); if (!response.ok) throw new Error('Could not delete source'); await loadWorkspace(workspaceId) } catch (error) { window.alert(error.message) } }
   const addCatalogSource = async source => { try { const response = await fetch(`/api/workspaces/${workspaceId}/sources`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: source.name, url: source.url, kind: source.kind, publisher_country: source.publisher_country, languages: source.languages, coverage_countries: source.coverage_countries, source_category: source.source_category, source_family: source.source_family, data_role: source.data_role, modality: source.modality, access_mode: source.access_mode, public_access: source.public_access, requires_api_key: source.requires_api_key, license_notes: source.license_notes || '', primary_source: source.primary_source }) }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.detail || 'Could not add catalog source'); await loadWorkspace(workspaceId) } catch (error) { window.alert(error.message) } }
   const importOpml = async (event) => { const file = event.currentTarget.files?.[0]; if (!file || !workspaceId) return; try { const data = new FormData(); data.append('file', file); const response = await fetch(`/api/workspaces/${workspaceId}/sources/import-opml`, { method: 'POST', body: data }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.detail || 'OPML import failed'); await loadWorkspace(workspaceId) } catch (error) { window.alert(error.message) } finally { event.currentTarget.value = '' } }
   const importFile = async (event) => { const file = event.currentTarget.files?.[0]; if (!file || !workspaceId) return; try { const data = new FormData(); data.append('file', file); const response = await fetch(`/api/workspaces/${workspaceId}/imports/file`, { method: 'POST', body: data }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.detail || 'File import failed'); await loadWorkspace(workspaceId); window.alert(`Imported ${body.inserted || 0} observation${body.inserted === 1 ? '' : 's'} from ${file.name}.`) } catch (error) { window.alert(error.message) } finally { event.currentTarget.value = '' } }
-  const importSourceManifest = async (event) => { const file = event.currentTarget.files?.[0]; if (!file || !workspaceId) return; try { const text = await file.text(); let records = []; const extension = file.name.toLowerCase().split('.').pop(); if (extension === 'opml' || extension === 'xml') { const document = new DOMParser().parseFromString(text, 'application/xml'); records = [...document.querySelectorAll('outline[xmlUrl], outline[url]')].map(node => ({ name: node.getAttribute('text') || node.getAttribute('title') || 'Imported source', url: node.getAttribute('xmlUrl') || node.getAttribute('url'), kind: 'rss' })) } else if (extension === 'json') { const parsed = JSON.parse(text); records = Array.isArray(parsed) ? parsed : (parsed.sources || parsed.records || []); } else { const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean); const header = lines[0]?.toLowerCase().split(',').map(value => value.trim()); records = lines.slice(1).map(line => { const values = line.split(',').map(value => value.trim()); return { name: values[header.indexOf('name')] || values[header.indexOf('title')] || values[0], url: values[header.indexOf('url')] || values[header.indexOf('link')] || values[1], kind: values[header.indexOf('kind')] || 'auto' } }) } const valid = records.map(record => ({ ...record, name: record.name || record.title || record.url, url: record.url || record.link })).filter(record => record.name && /^https?:\/\//i.test(record.url || '')); if (!valid.length) throw new Error('The manifest contains no HTTP or HTTPS source URLs. Use OPML, JSON records, or CSV with name and url columns.'); const results = await Promise.all(valid.map(async record => { const response = await fetch(`/api/workspaces/${workspaceId}/sources`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: record.name, url: record.url, kind: ['rss', 'webpage', 'gdelt', 'google_news', 'usgs', 'gdacs', 'reliefweb', 'json_api', 'auto', 'csv', 'xml', 'cap', 'sitemap', 'text', 'markdown', 'json'].includes(record.kind) ? record.kind : 'auto', modality: record.modality || 'text', source_family: record.source_family || 'other', data_role: record.data_role || 'observation', access_mode: record.access_mode || 'public', source_category: record.source_category || 'unknown', languages: Array.isArray(record.languages) ? record.languages : [], coverage_countries: Array.isArray(record.coverage_countries) ? record.coverage_countries : [], public_access: record.public_access !== false, requires_api_key: Boolean(record.requires_api_key), primary_source: Boolean(record.primary_source), refresh_interval_minutes: Number(record.refresh_interval_minutes) || 60 }) }); return { ok: response.ok, body: await response.json().catch(() => ({})) } })); const failed = results.filter(result => !result.ok); await loadWorkspace(workspaceId); if (failed.length) window.alert(`Imported ${valid.length - failed.length} source${valid.length - failed.length === 1 ? '' : 's'}; ${failed.length} failed.`); else window.alert(`Imported ${valid.length} source${valid.length === 1 ? '' : 's'} from ${file.name}.`) } catch (error) { window.alert(error.message) } finally { event.currentTarget.value = '' } }
+  const importSourceManifest = async event => {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file || !workspaceId) return
+    setManifestReport(null)
+    try {
+      const text = await file.text()
+      let records = []
+      const errors = []
+      const extension = file.name.toLowerCase().split('.').pop()
+      if (extension === 'opml' || extension === 'xml') {
+        const document = new DOMParser().parseFromString(text, 'application/xml')
+        if (document.querySelector('parsererror')) errors.push({ message: 'The XML/OPML document could not be parsed.' })
+        records = [...document.querySelectorAll('outline[xmlUrl], outline[url]')].map(node => ({
+          name: node.getAttribute('text') || node.getAttribute('title') || 'Imported source',
+          url: node.getAttribute('xmlUrl') || node.getAttribute('url'),
+          kind: 'rss',
+        }))
+      } else if (extension === 'json') {
+        try {
+          const parsed = JSON.parse(text)
+          records = Array.isArray(parsed) ? parsed : (parsed.sources || parsed.records || [])
+          if (!Array.isArray(records)) errors.push({ message: 'JSON must contain an array or a sources/records array.' })
+        } catch { errors.push({ message: 'The JSON manifest could not be parsed.' }) }
+      } else {
+        const parsed = recordsFromCsv(text)
+        records = parsed.records
+        errors.push(...parsed.errors)
+      }
+      const normalized = records.map((record, index) => normalizeSourceRecord(record, index + 1)).reduce((acc, item) => {
+        if (item.record) acc.records.push(item.record)
+        else acc.errors.push(item.error)
+        return acc
+      }, { records: [], errors })
+      if (!normalized.records.length) {
+        setManifestReport({ imported: 0, failed: normalized.errors.length || 1, total: 0, errors: normalized.errors.length ? normalized.errors : [{ message: 'No valid HTTP(S) source records were found.' }] })
+        return
+      }
+      const results = []
+      for (const record of normalized.records) {
+        try {
+          const response = await fetch(`/api/workspaces/${workspaceId}/sources`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: record.name,
+              url: record.url,
+              kind: ['rss', 'webpage', 'gdelt', 'google_news', 'usgs', 'gdacs', 'reliefweb', 'json_api', 'auto', 'csv', 'xml', 'cap', 'sitemap', 'text', 'markdown', 'json'].includes(record.kind) ? record.kind : 'auto',
+              modality: record.modality || 'text',
+              source_family: record.source_family || 'other',
+              data_role: record.data_role || 'observation',
+              access_mode: record.access_mode || 'public',
+              source_category: record.source_category || 'unknown',
+              languages: Array.isArray(record.languages) ? record.languages : [],
+              coverage_countries: Array.isArray(record.coverage_countries) ? record.coverage_countries : [],
+              public_access: record.public_access !== false,
+              requires_api_key: Boolean(record.requires_api_key),
+              primary_source: Boolean(record.primary_source),
+              refresh_interval_minutes: Number(record.refresh_interval_minutes) || 60,
+            }),
+          })
+          const body = await response.json().catch(() => ({}))
+          results.push(response.ok ? { ok: true } : { ok: false, message: body.detail || `HTTP ${response.status}` })
+        } catch (error) {
+          results.push({ ok: false, message: error.message })
+        }
+      }
+      await loadWorkspace(workspaceId).catch(() => {})
+      const failed = results.filter(result => !result.ok)
+      setManifestReport({
+        imported: results.length - failed.length,
+        failed: failed.length + normalized.errors.length,
+        total: results.length,
+        errors: [...normalized.errors, ...failed.map((item, index) => ({ row: index + 1, message: item.message }))],
+      })
+    } catch (error) {
+      setManifestReport({ imported: 0, failed: 1, total: 0, errors: [{ message: error.message }] })
+    } finally {
+      input.value = ''
+    }
+  }
   const performSearch = async () => { if (!workspaceId || !search.trim()) return; setSearchBusy(true); try { const response = await fetch(`/api/workspaces/${workspaceId}/search?q=${encodeURIComponent(search.trim())}`); const body = await response.json().catch(() => []); if (!response.ok) throw new Error(body.detail || 'Search failed'); setSearchResults(body) } catch (error) { setSearchResults([]); window.alert(error.message) } finally { setSearchBusy(false) } }
   const buildResearchPacket = async () => { if (!workspaceId || !researchQuery.trim()) return; setResearchLoading(true); setResearchError(''); try { const response = await fetch(`/api/workspaces/${workspaceId}/research/packet?q=${encodeURIComponent(researchQuery.trim())}`); const body = await response.json(); if (!response.ok) throw new Error(body.detail || 'Could not build research packet'); setResearchPacket(body) } catch (error) { setResearchError(error.message) } finally { setResearchLoading(false) } }
   const selectWorkspace = async id => { setWorkspaceId(id); setResearchPacket(null); setSearchResults([]); await loadWorkspace(id) }
@@ -223,13 +434,13 @@ function App() {
     const cores = navigator.hardwareConcurrency || 4
     const slowNetwork = connection && (connection.saveData || ['slow-2g', '2g'].includes(connection.effectiveType))
     const constrainedDevice = memory <= 2 || cores <= 2 || window.innerWidth < 760
-    if (navigator.onLine === false) setRuntime({ mode: 'offline', label: 'Offline cache', reason: 'No network connection; using cached and local data' })
+    if (navigator.onLine === false) setRuntime({ mode: 'offline', label: 'Offline unavailable', reason: 'No network connection; only the static application shell may be cached; workspace data and updates require the API' })
     else if (slowNetwork || constrainedDevice) setRuntime({ mode: 'lite', label: 'Adaptive lite', reason: 'Reduced media and refresh frequency based on available resources' })
     else setRuntime({ mode: 'full', label: 'Adaptive full', reason: 'Device and network support full presentation mode' })
   }, [])
   useEffect(() => { (async () => { try { const response = await fetch('/api/workspaces'); if (!response.ok) throw new Error('Synoptic API is unavailable'); const availableWorkspaces = await response.json(); if (!availableWorkspaces.length) throw new Error('No workspace is available'); setApiConnected(true); setWorkspaces(availableWorkspaces); setWorkspaceId(availableWorkspaces[0].id); await loadWorkspace(availableWorkspaces[0].id); setWorkspaceError('') } catch (error) { setApiConnected(false); setWorkspaceError(error.message) } })() }, [])
   const currentWorkspace = workspaces.find(item => item.id === workspaceId)
-  return <div className={`app-shell runtime-${runtime.mode}`}><Sidebar mode={mode} setMode={setMode} onAddSource={() => setShowAddSource(true)} workspaces={workspaces} workspaceId={workspaceId} onSelectWorkspace={selectWorkspace} onCreateWorkspace={() => setShowWorkspaceDialog(true)} /><div className="main-shell"><Header mode={mode} setMode={setMode} onUpdate={update} syncing={syncing} onAddSource={() => setShowAddSource(true)} workspaceId={workspaceId} workspaceName={currentWorkspace?.name} runtime={{ ...runtime, reason: apiConnected ? 'Connected to Synoptic API' : runtime.reason }} search={search} setSearch={value => { setSearch(value); if (!value) setSearchResults([]) }} onSearch={performSearch} searchBusy={searchBusy} />{search && mode !== 'sources' && <SearchResults results={searchResults.map(item => ({ ...item, summary: item.summary || 'No summary available.' }))} query={search} onClose={() => { setSearch(''); setSearchResults([]) }} />}{workspaceError && <div className="runtime-banner runtime-error">{workspaceError}</div>}{runtime.mode !== 'full' && runtime.mode !== 'adaptive' && <div className="runtime-banner">{runtime.mode === 'offline' ? 'Offline mode: showing cached material and queuing updates.' : 'Adaptive mode: reducing media, animation, and refresh traffic for this device or connection.'}</div>}{mode === 'world' && <WorldView items={items} health={health} sources={sources} apiConnected={apiConnected} onViewSources={() => setMode('sources')} />}{mode === 'command' && <CommandCenter items={items} health={health} workspace={currentWorkspace} apiConnected={apiConnected} analysis={analysis} onRebuildAnalysis={rebuildAnalysis} onViewSources={() => setMode('sources')} />}{mode === 'research' && <ResearchDesk packet={researchPacket} query={researchQuery} setQuery={setResearchQuery} onRun={buildResearchPacket} loading={researchLoading} error={researchError} onViewSources={() => setMode('sources')} />}{mode === 'sources' && <SourcesView sources={sources} workspaceId={workspaceId} onAddSource={() => setShowAddSource(true)} onEdit={source => setEditingSource(source)} onDelete={deleteSource} onImport={importOpml} onImportManifest={importSourceManifest} onImportFile={importFile} onCatalogAdd={addCatalogSource} />}{(showAddSource || editingSource) && workspaceId && <AddSourceDialog workspaceId={workspaceId} existing={editingSource} onClose={() => { setShowAddSource(false); setEditingSource(null) }} onSaved={() => { setShowAddSource(false); setEditingSource(null); loadWorkspace(workspaceId); setMode('sources') }} />}{showWorkspaceDialog && <WorkspaceDialog onClose={() => setShowWorkspaceDialog(false)} onSaved={createWorkspace} />}</div></div>
+  return <div className={`app-shell runtime-${runtime.mode}`}><Sidebar mode={mode} setMode={setMode} onAddSource={() => setShowAddSource(true)} workspaces={workspaces} workspaceId={workspaceId} onSelectWorkspace={selectWorkspace} onCreateWorkspace={() => setShowWorkspaceDialog(true)} /><div className="main-shell"><Header mode={mode} setMode={setMode} onUpdate={update} syncing={syncing} onAddSource={() => setShowAddSource(true)} workspaceId={workspaceId} workspaceName={currentWorkspace?.name} runtime={{ ...runtime, reason: apiConnected ? 'Connected to Synoptic API' : runtime.reason }} search={search} setSearch={value => { setSearch(value); if (!value) setSearchResults([]) }} onSearch={performSearch} searchBusy={searchBusy} />{search && mode !== 'sources' && <SearchResults results={searchResults.map(item => ({ ...item, summary: item.summary || 'No summary available.' }))} query={search} onClose={() => { setSearch(''); setSearchResults([]) }} />}{workspaceError && <div className="runtime-banner runtime-error">{workspaceError}</div>}<SubsystemStatus errors={subsystemErrors} /><ManifestReport report={manifestReport} />{runtime.mode !== 'full' && runtime.mode !== 'adaptive' && <div className="runtime-banner">{runtime.mode === 'offline' ? 'Offline status detected. The static application shell may be available, but workspace data and updates are unavailable without the API. No updates are queued.' : 'Adaptive presentation: reducing media, animation, and refresh traffic for this device or connection.'}</div>}{mode === 'world' && <WorldView items={items} health={health} sources={sources} apiConnected={apiConnected} onViewSources={() => setMode('sources')} />}{mode === 'command' && <CommandCenter items={items} health={health} workspace={currentWorkspace} apiConnected={apiConnected} analysis={analysis} onRebuildAnalysis={rebuildAnalysis} onViewSources={() => setMode('sources')} />}{mode === 'research' && <ResearchDesk packet={researchPacket} query={researchQuery} setQuery={setResearchQuery} onRun={buildResearchPacket} loading={researchLoading} error={researchError} onViewSources={() => setMode('sources')} />}{mode === 'sources' && <SourcesView sources={sources} workspaceId={workspaceId} onAddSource={() => setShowAddSource(true)} onEdit={source => setEditingSource(source)} onDelete={deleteSource} onImport={importOpml} onImportManifest={importSourceManifest} onImportFile={importFile} onCatalogAdd={addCatalogSource} />}{(showAddSource || editingSource) && workspaceId && <AddSourceDialog workspaceId={workspaceId} existing={editingSource} onClose={() => { setShowAddSource(false); setEditingSource(null) }} onSaved={() => { setShowAddSource(false); setEditingSource(null); loadWorkspace(workspaceId); setMode('sources') }} />}{showWorkspaceDialog && <WorkspaceDialog onClose={() => setShowWorkspaceDialog(false)} onSaved={createWorkspace} />}</div></div>
 }
 
 render(<App />, document.getElementById('root'))
