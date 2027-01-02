@@ -7926,6 +7926,31 @@ The next dependency-ordered work is:
 No item in this section is represented as complete. Each must be implemented,
 wired, tested, and documented before its status changes.
 
+# 15. Phase 0 live status — 2027-01-02T00:31Z
+
+This is the newest authority section and supersedes the earlier Phase 0 table
+where the table still says Planned for work now evidenced below.
+
+| ID | Current status | Evidence / remaining boundary |
+|---|---|---|
+| SYN-P0-001 | Partial | Repository inventory and authoritative roadmap are present; archive hashes and final post-merge inventory still need refresh. |
+| SYN-P0-002 | Partial | Ledger and roadmap authority are present; the ledger still needs a final post-merge status reconciliation. |
+| SYN-P0-003 | Partial | Supporting documents point to ROADMAP.md; final stale-claim sweep remains. |
+| SYN-P0-004 | Implemented for the current catalog slice | Atom/weather/ReliefWeb schema and dispatch paths are tested; FIRMS/API-key behavior and full source-family reconciliation remain. |
+| SYN-P0-005 | Partial | Exception-safe lock/run cleanup, parser failure visibility, duplicate provenance, outbound URL policy, and search failure behavior are implemented and tested. Versioned migrations, complete transaction boundaries, evidence multiplicity, and source-metadata change semantics remain. |
+| SYN-P0-006 | Implemented for the current baseline | Isolated test fixtures and route/failure qualification exist; browser, accessibility, security, migration, offline, API-contract, and full end-to-end suites remain. |
+| SYN-P0-007 | Partial | Workflow/geospatial frontend, import utility tests, PWA build, and safety/truthfulness changes are merged; full browser interaction, offline persistence/sync, accessibility, and voice qualification remain. |
+| SYN-P0-008 | Partial | Debian, Docker, Compose, dependency, and CI qualification changes are merged; the post-merge GitHub Actions run must pass and installed-package/runtime evidence must be recorded. |
+| SYN-P0-009 | Partial | Consolidated roadmap archive exists; it must be regenerated from the merged main tree and its source hashes refreshed. |
+| SYN-P0-010 | Open | Local evidence: `python -m pytest -q` — 114 passed; frontend `npm run build` — passed. GitHub Actions run 179 is the required post-merge Debian/Docker gate and remains in progress at this record. |
+
+## Phase 0 lock decision
+
+G0 remains OPEN. No Phase 1 work has started. The next permitted work is only
+the remaining Phase 0 reconciliation, qualification, archive refresh, and gate
+closure evidence above. PRs 2 and 3 are merged into main, but merging them does
+not close G0 by itself.
+
 ---
 
 ## Roadmap authority
