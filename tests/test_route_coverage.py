@@ -145,7 +145,7 @@ def test_existing_route_surface_and_failure_states_are_directly_qualified():
 
         assert client.post(
             f"/api/workspaces/{workspace_id}/commands",
-            json={"text": "add source https://example.test/other.xml"},
+            json={"text": "delete source https://example.test/other.xml"},
         ).json()["status"] == "confirmation_required"
         assert client.post(
             f"/api/workspaces/{workspace_id}/commands",
