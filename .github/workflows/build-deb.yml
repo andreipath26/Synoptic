@@ -58,8 +58,9 @@ jobs:
         working-directory: frontend
         run: |
           npm test
-          npx playwright install chromium
-          npm run test:browser
+          browser_path=$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)
+          test -n "$browser_path"
+          CHROMIUM_PATH="$browser_path" npm run test:browser
 
       - name: Compile Python sources
         run: python -m compileall -q app tests
