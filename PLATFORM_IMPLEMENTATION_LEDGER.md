@@ -212,7 +212,7 @@ the transactional rollback regression is covered. GitHub qualification runs
 
 The six-point Phase 0 qualification batch is now implemented: browser/API
 contract checks, centralized security coverage, accessibility checks, offline
-runtime/PWA checks, OpenAPI contract tests, and a reproducible 108-file
+runtime/PWA checks, OpenAPI contract tests, and a reproducible 111-file
 SHA-256 archive manifest with a verification script. Local backend tests remain
-117 passed; frontend tests/build and archive verification passed. G0 remains
+119 passed; frontend tests/build and archive verification passed. G0 remains
 OPEN pending the CI Chromium/browser qualification result.
