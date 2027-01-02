@@ -328,3 +328,7 @@ Phase 0 remains active. No later phase may begin until:
 - the Phase 0 gate record contains commit, test, build, packaging, deployment, and security evidence.
 
 No Phase 1 work has started.
+
+## Sequence status
+
+Any phases, batches, implementation orders, or rollout sequences written in this supporting document are historical or subject-specific source material. The only active implementation sequence is in [ROADMAP.md](ROADMAP.md).
