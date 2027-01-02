@@ -47,6 +47,7 @@ from app.services.claims import create_claim as service_create_claim, get_claim 
 from app.services.rss import fetch_feed, fetch_gdelt_events
 from app.services.web import discover_feeds, fetch_webpage
 from app.services.local_files import MAX_FILE_BYTES, ingest_local_file
+from app.services.network_policy import OutboundURLPolicyError, validate_public_http_url
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -331,10 +332,11 @@ def list_sources(workspace_id: int) -> list[Source]:
 
 @app.get("/api/discover")
 def discover_sources(url: str = Query(min_length=8, max_length=2048)) -> dict:
-    if not url.startswith(("http://", "https://")):
-        raise HTTPException(400, "Only HTTP and HTTPS URLs can be discovered")
     try:
+        validate_public_http_url(url)
         feeds = discover_feeds(url)
+    except OutboundURLPolicyError as exc:
+        raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(502, f"Could not inspect source: {type(exc).__name__}") from exc
     return {"url": url, "feeds": feeds}
@@ -395,6 +397,10 @@ def discover_web(
     category: list[str] = Query(default=[]),
     page: int = Query(1, ge=1, le=100),
 ) -> dict:
+    try:
+        validate_public_http_url(base_url)
+    except OutboundURLPolicyError as exc:
+        raise HTTPException(400, str(exc)) from exc
     result = search_searxng(q, base_url=base_url, language=language, categories=category, page=page)
     return {
         "query": result.query, "endpoint": result.endpoint, "format": result.format,
