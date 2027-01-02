@@ -887,3 +887,9 @@ Full details are in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRA
 ## Authoritative roadmap
 
 The single source of truth for implementation order and completion status is [ROADMAP.md](ROADMAP.md).
+
+## Verified repository baseline — 2027-01-02
+
+The current implementation is a deterministic backend/research foundation, not the complete platform. It contains FastAPI, SQLite, source CRUD, RSS/Atom, webpages, GDELT, selected public data, universal lightweight ingestion, local file import, raw observations, provenance, evidence, claims, clustering, entities, timelines, research packets, deterministic commands, browser speech input, Preact/Vite, Docker, Debian packaging, and backend tests.
+
+The full implementation status, unresolved defects, phase gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). In particular, offline synchronization, live streaming, alerts, geospatial intelligence, first-class workflow modes, forecasting, MCP, CLI, authentication, permissions, secure submissions, migrations, frontend/browser qualification, and hardened deployment are not yet complete.
