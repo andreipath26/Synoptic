@@ -179,8 +179,8 @@ def _persist_parser_location(db, workspace_id: int, item_id: int, item) -> None:
     if location:
         try:
             service_create_evidence_location(db, evidence_row[0], str(metadata.get("locator_type") or "document"), **location)
-        except ValueError:
-            pass
+        except ValueError as exc:
+            raise ValueError(f"Invalid parser evidence location for item {item_id}: {exc}") from exc
 
 
 @app.get("/health")
