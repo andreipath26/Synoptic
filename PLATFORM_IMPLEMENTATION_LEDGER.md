@@ -175,3 +175,18 @@ The next dependency-ordered work is:
 
 No item in this section is represented as complete. Each must be implemented,
 wired, tested, and documented before its status changes.
+
+## Live Phase 0 qualification status — 2027-01-02T00:31Z
+
+The authoritative roadmap remains `ROADMAP.md`. After merging PRs 2 and 3,
+the current local qualification evidence is:
+
+- backend: `python -m pytest -q` — 114 passed, 2 deprecation warnings;
+- frontend: `npm run build` — passed, including PWA generation;
+- merged PRs: #2 and #3 are merged into `main`;
+- remaining gate: post-merge GitHub Actions Debian/Docker run 179, followed by
+  archive/hash refresh and the remaining migration, transaction, evidence,
+  metadata, browser, security, accessibility, offline, and API-contract
+  qualification work.
+
+G0 remains OPEN. This evidence does not authorize Phase 1.
