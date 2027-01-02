@@ -33,7 +33,7 @@ find "$STAGE/$PACKAGE" -type d -name __pycache__ -prune -exec rm -rf {} +
 
 # Vendor the complete isolated runtime environment built from pyproject.toml.
 # This avoids accidental imports from the build host and keeps the package
-# capability set identical to the Docker [docs] installation.
+# capability set identical to the Docker [documents] installation.
 mkdir -p "$STAGE/$PACKAGE/usr/lib/synoptic/vendor"
 VENDOR_DIR="$STAGE/$PACKAGE/usr/lib/synoptic/vendor" \
   BUILD_PYTHON="$BUILD_VENV/bin/python" python3 - <<'PY'
