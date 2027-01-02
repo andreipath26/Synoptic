@@ -49,6 +49,11 @@ def init_db() -> None:
     with connect() as db:
         db.executescript(
             """
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
             CREATE TABLE IF NOT EXISTS workspaces (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -132,7 +137,7 @@ def init_db() -> None:
 
             CREATE TABLE IF NOT EXISTS evidence_locations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                evidence_id INTEGER NOT NULL UNIQUE REFERENCES evidence_fragments(id) ON DELETE CASCADE,
+                evidence_id INTEGER NOT NULL REFERENCES evidence_fragments(id) ON DELETE CASCADE,
                 locator_type TEXT NOT NULL,
                 line_start INTEGER,
                 line_end INTEGER,
@@ -587,6 +592,7 @@ def init_db() -> None:
         _ensure_column(db, "entities", "stable_id", "TEXT")
         _ensure_column(db, "locations", "resolution_status", "TEXT NOT NULL DEFAULT 'unresolved'")
         _ensure_column(db, "locations", "verified", "INTEGER NOT NULL DEFAULT 0")
+        _run_migrations(db)
         db.execute(
             """INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region)
                SELECT id, title, summary, matched_topics, language, country, region FROM items"""
@@ -621,6 +627,56 @@ def _ensure_column(db: sqlite3.Connection, table: str, column: str, definition: 
     existing = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
     if column not in existing:
         db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
+def _run_migrations(db: sqlite3.Connection) -> None:
+    """Apply explicit, idempotent schema migrations after baseline creation."""
+    applied = {row[0] for row in db.execute("SELECT version FROM schema_migrations")}
+    if 1 not in applied:
+        # Older databases created evidence_locations with evidence_id UNIQUE.
+        # Rebuild the table so one evidence fragment can have multiple typed
+        # locators while preserving every existing row.
+        columns = """
+            id, evidence_id, locator_type, line_start, line_end, char_start,
+            char_end, byte_start, byte_end, paragraph, page, slide, row_start,
+            row_end, column_start, column_end, frame_start, frame_end,
+            timestamp_start, timestamp_end, json_path, region_json, locator_hash,
+            created_at
+        """
+        db.execute("ALTER TABLE evidence_locations RENAME TO evidence_locations_legacy")
+        db.execute(
+            """CREATE TABLE evidence_locations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                evidence_id INTEGER NOT NULL REFERENCES evidence_fragments(id) ON DELETE CASCADE,
+                locator_type TEXT NOT NULL,
+                line_start INTEGER, line_end INTEGER, char_start INTEGER, char_end INTEGER,
+                byte_start INTEGER, byte_end INTEGER, paragraph INTEGER, page INTEGER,
+                slide INTEGER, row_start INTEGER, row_end INTEGER, column_start INTEGER,
+                column_end INTEGER, frame_start INTEGER, frame_end INTEGER,
+                timestamp_start REAL, timestamp_end REAL, json_path TEXT, region_json TEXT,
+                locator_hash TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CHECK (line_start IS NULL OR line_start >= 1),
+                CHECK (line_end IS NULL OR line_end >= 1),
+                CHECK (char_start IS NULL OR char_start >= 0),
+                CHECK (char_end IS NULL OR char_end >= 0),
+                CHECK (byte_start IS NULL OR byte_start >= 0),
+                CHECK (byte_end IS NULL OR byte_end >= 0),
+                CHECK (paragraph IS NULL OR paragraph >= 1),
+                CHECK (page IS NULL OR page >= 1),
+                CHECK (slide IS NULL OR slide >= 1),
+                CHECK (row_start IS NULL OR row_start >= 1),
+                CHECK (row_end IS NULL OR row_end >= 1),
+                CHECK (column_start IS NULL OR column_start >= 1),
+                CHECK (column_end IS NULL OR column_end >= 1),
+                CHECK (frame_start IS NULL OR frame_start >= 0),
+                CHECK (frame_end IS NULL OR frame_end >= 0),
+                CHECK (timestamp_start IS NULL OR timestamp_start >= 0),
+                CHECK (timestamp_end IS NULL OR timestamp_end >= 0)
+            )"""
+        )
+        db.execute(f"INSERT INTO evidence_locations ({columns}) SELECT {columns} FROM evidence_locations_legacy")
+        db.execute("DROP TABLE evidence_locations_legacy")
+        db.execute("INSERT INTO schema_migrations(version) VALUES (1)")
 
 
 def rows(query: str, params: tuple = ()) -> list[sqlite3.Row]:
