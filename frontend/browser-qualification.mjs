@@ -5,6 +5,7 @@ import { chromium } from 'playwright'
 const port = 4173
 const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(port)], {
   stdio: ['ignore', 'pipe', 'pipe'],
+  detached: true,
 })
 
 try {
@@ -71,5 +72,5 @@ try {
   await browser.close()
   console.log('Browser qualification passed')
 } finally {
-  server.kill('SIGTERM')
+  try { process.kill(-server.pid, 'SIGTERM') } catch { server.kill('SIGTERM') }
 }
