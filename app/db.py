@@ -636,13 +636,13 @@ def _run_migrations(db: sqlite3.Connection) -> None:
         # Older databases created evidence_locations with evidence_id UNIQUE.
         # Rebuild the table so one evidence fragment can have multiple typed
         # locators while preserving every existing row.
-        columns = """
-            id, evidence_id, locator_type, line_start, line_end, char_start,
-            char_end, byte_start, byte_end, paragraph, page, slide, row_start,
-            row_end, column_start, column_end, frame_start, frame_end,
-            timestamp_start, timestamp_end, json_path, region_json, locator_hash,
-            created_at
-        """
+        all_columns = [
+            "id", "evidence_id", "locator_type", "line_start", "line_end", "char_start",
+            "char_end", "byte_start", "byte_end", "paragraph", "page", "slide", "row_start",
+            "row_end", "column_start", "column_end", "frame_start", "frame_end",
+            "timestamp_start", "timestamp_end", "json_path", "region_json", "locator_hash",
+            "created_at",
+        ]
         db.execute("ALTER TABLE evidence_locations RENAME TO evidence_locations_legacy")
         db.execute(
             """CREATE TABLE evidence_locations (
@@ -674,7 +674,10 @@ def _run_migrations(db: sqlite3.Connection) -> None:
                 CHECK (timestamp_end IS NULL OR timestamp_end >= 0)
             )"""
         )
-        db.execute(f"INSERT INTO evidence_locations ({columns}) SELECT {columns} FROM evidence_locations_legacy")
+        legacy_columns = {row[1] for row in db.execute("PRAGMA table_info(evidence_locations_legacy)")}
+        copy_columns = [column for column in all_columns if column in legacy_columns]
+        column_sql = ", ".join(copy_columns)
+        db.execute(f"INSERT INTO evidence_locations ({column_sql}) SELECT {column_sql} FROM evidence_locations_legacy")
         db.execute("DROP TABLE evidence_locations_legacy")
         db.execute("INSERT INTO schema_migrations(version) VALUES (1)")
 
