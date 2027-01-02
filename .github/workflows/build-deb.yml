@@ -83,7 +83,8 @@ jobs:
 
       - name: Validate Debian package
         run: |
-          package="synoptic_${SYNOPTIC_VERSION}_all.deb"
+          package=$(find . -maxdepth 1 -type f -name "synoptic_${SYNOPTIC_VERSION}_*.deb" -print -quit)
+          test -n "$package"
           test -s "$package"
           dpkg-deb --info "$package"
           dpkg-deb --contents "$package" > deb-contents.txt
@@ -95,7 +96,8 @@ jobs:
           SYNOPTIC_AUTO_INGEST: "0"
           SYNOPTIC_SCHEDULER_ENABLED: "0"
         run: |
-          package="synoptic_${SYNOPTIC_VERSION}_all.deb"
+          package=$(find . -maxdepth 1 -type f -name "synoptic_${SYNOPTIC_VERSION}_*.deb" -print -quit)
+          test -n "$package"
           package_root=$(mktemp -d)
           trap 'rm -rf "$package_root"' EXIT
           dpkg-deb --extract "$package" "$package_root"
