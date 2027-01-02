@@ -568,12 +568,16 @@ def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str)
                         item.published_at, item.content_hash, "\n".join(matched),
                     ),
                 )
-                if cursor.rowcount > 0:
+                item_row = db.execute(
+                    "SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?",
+                    (workspace_id, item.content_hash),
+                ).fetchone()
+                if item_row is None:
+                    continue
+                item_id = item_row[0]
+                is_new_item = cursor.rowcount > 0
+                if is_new_item:
                     inserted += 1
-                    item_id = db.execute(
-                        "SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?",
-                        (workspace_id, item.content_hash),
-                    ).fetchone()[0]
                     source_languages = [value for value in (source["languages"] or "").split(",") if value]
                     item_language = source_languages[0] if source_languages else None
                     item_country = source["publisher_country"]
@@ -587,13 +591,13 @@ def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str)
                         "INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)",
                         (item_id, item.title, item.summary, "\n".join(matched), item_language, item_country, None),
                     )
-                    db.execute(
-                        """INSERT INTO provenance_records
-                           (workspace_id, item_id, raw_observation_id, transformation)
-                           VALUES (?, ?, ?, ?)""",
-                        (workspace_id, item_id, raw_observation_id, "connector_normalisation_and_topic_matching"),
-                    )
                     _persist_parser_location(db, workspace_id, item_id, item)
+                db.execute(
+                    """INSERT INTO provenance_records
+                       (workspace_id, item_id, raw_observation_id, transformation)
+                       VALUES (?, ?, ?, ?)""",
+                    (workspace_id, item_id, raw_observation_id, "connector_normalisation_and_topic_matching"),
+                )
 
         execute(
             """
