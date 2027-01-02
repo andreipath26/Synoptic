@@ -4,6 +4,96 @@ Synoptic is a free-first, user-configurable platform for collecting, preserving,
 
 It is a deterministic evidence and research workspace. The current release does not require inference: it stores source material, records provenance, extracts bounded structure, supports repeatable search and analysis, and keeps failures visible. Forecasting, generative summaries, and other model-assisted features remain roadmap work and are never presented as current capabilities.
 
+## Download and install
+
+Synoptic is currently distributed from the GitHub repository rather than from a public binary-release catalogue. The supported installation paths are source installation, Docker Compose, and a locally built Debian package.
+
+### Requirements
+
+For source installation:
+
+- Python 3.11 or newer;
+- `pip` and `venv`;
+- Git;
+- Node.js and npm only when developing or rebuilding the frontend.
+
+For Docker, install Docker Engine with the Compose plugin. For the Debian package, use a Debian/Ubuntu system with `dpkg`, `desktop-file-utils`, and Python 3.
+
+### Option 1: install from GitHub and run the application
+
+```bash
+git clone https://github.com/andreipath26/Synoptic.git
+cd Synoptic
+
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.lock
+python -m pip install --no-deps .
+
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000` in a browser. Verify that the server is ready with:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+The API documentation is available at `http://127.0.0.1:8000/docs`. Stop the server with `Ctrl-C`.
+
+The default database is created in the current working directory. To place it elsewhere, set `SYNOPTIC_DATABASE` before starting Synoptic:
+
+```bash
+export SYNOPTIC_DATABASE="$PWD/data/synoptic.db"
+mkdir -p data
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+The application may perform its configured initial collection and scheduler work at startup. To run it without automatic ingestion or scheduling during local development:
+
+```bash
+SYNOPTIC_AUTO_INGEST=0 SYNOPTIC_SCHEDULER_ENABLED=0 \
+  uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+### Option 2: run with Docker Compose
+
+```bash
+git clone https://github.com/andreipath26/Synoptic.git
+cd Synoptic
+docker compose up --build
+```
+
+Then open `http://127.0.0.1:8000`. Compose persists the database in the `synoptic-data` volume and binds the service to loopback. Stop it with `Ctrl-C`; remove the container while retaining the data volume with `docker compose down`, or remove the data as well with `docker compose down -v`.
+
+### Option 3: build and install a Debian package
+
+From a cloned repository on Debian or Ubuntu:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y python3 python3-venv npm desktop-file-utils dpkg-dev
+./packaging/deb/build-deb.sh
+sudo apt install ./synoptic_0.2.0_$(dpkg --print-architecture).deb
+synoptic
+```
+
+The package builder creates the Debian file in the repository root. The installed `synoptic` launcher starts the local server and opens the dashboard in the available browser. It stores user data under `${XDG_DATA_HOME:-$HOME/.local/share}/synoptic` and logs under `${XDG_STATE_HOME:-$HOME/.local/state}/synoptic`.
+
+The package is architecture-specific and must be built on, or for, the target architecture. The package builder installs the locked Python dependencies and builds the frontend, so the first package build requires network access.
+
+### Frontend development
+
+The normal source installation serves the backend/API. To work on the Preact dashboard separately, keep the backend running in one terminal and run:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Use the Vite URL printed by npm. Build the production frontend with `npm --prefix frontend run build`.
+
 ## What is implemented
 
 ### Collection and source management
@@ -82,8 +172,8 @@ Backup and restore perform integrity checks and use an atomic replacement path. 
 ## Debian package
 
 ```bash
-python scripts/build_deb.py --output dist
-sudo dpkg -i dist/synoptic_*.deb
+./packaging/deb/build-deb.sh
+sudo apt install ./synoptic_0.2.0_$(dpkg --print-architecture).deb
 ```
 
 The package is architecture-specific, carries the shared application version (`0.2.0` in the current tree), uses reproducible build controls where supported, and protects service start-up with PID/start-time checks. Package qualification is part of CI; a package is not considered deployable merely because it builds.
