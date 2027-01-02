@@ -8,6 +8,7 @@ const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--p
 })
 
 try {
+  const browserTimeout = 15000
   let ready = false
   for (let attempt = 0; attempt < 30; attempt += 1) {
     try {
@@ -36,7 +37,9 @@ try {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   })
 
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
+  page.setDefaultTimeout(browserTimeout)
+  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded', timeout: browserTimeout })
+  await page.waitForTimeout(1000)
   await page.getByText('Synoptic', { exact: true }).first().waitFor()
   await page.getByRole('button', { name: 'Speak a command' }).waitFor()
   await page.getByRole('button', { name: 'Routes' }).click()
@@ -59,7 +62,7 @@ try {
   if (!hasServiceWorker) throw new Error('Service worker API is unavailable')
 
   await context.setOffline(true)
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: browserTimeout })
   await page.getByText(/Offline mode:/).waitFor()
   await context.setOffline(false)
 
