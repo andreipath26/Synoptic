@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: synoptic-qualification-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -60,7 +64,7 @@ jobs:
           npm test
           browser_path=$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)
           test -n "$browser_path"
-          CHROMIUM_PATH="$browser_path" npm run test:browser
+          CHROMIUM_PATH="$browser_path" timeout --signal=TERM --kill-after=10s 120s npm run test:browser
 
       - name: Compile Python sources
         run: python -m compileall -q app tests
