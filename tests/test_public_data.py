@@ -1,4 +1,4 @@
-from app.services.public_data import fetch_json_records
+from app.services.public_data import fetch_json_records, fetch_reliefweb, fetch_weather
 
 
 class Response:
@@ -26,3 +26,36 @@ def test_json_connector_accepts_common_api_envelopes() -> None:
         assert len(result.items) == 1
 
 
+
+
+def test_reliefweb_requires_explicit_appname_and_uses_it() -> None:
+    class ReliefResponse(Response):
+        pass
+
+    payload = {"data": [{"id": 7, "fields": {"title": "Situation update", "url_alias": "https://reliefweb.int/report/test", "body": "Update"}}]}
+    calls = []
+
+    def request_get(url, **kwargs):
+        calls.append(kwargs.get("params"))
+        return ReliefResponse(payload)
+
+    result = fetch_reliefweb(appname="synoptic-test", request_get=request_get)
+    assert len(result.items) == 1
+    assert calls == [{"appname": "synoptic-test", "limit": 100}]
+
+
+def test_weather_normalization_is_deterministic() -> None:
+    payload = {
+        "latitude": 50.0,
+        "longitude": 3.0,
+        "current": {"time": "2027-01-02T00:00", "temperature_2m": 4.0},
+        "hourly": {"time": ["2027-01-02T00:00"], "temperature_2m": [4.0]},
+    }
+    result = fetch_weather(
+        latitude=50.0,
+        longitude=3.0,
+        request_get=lambda *args, **kwargs: Response(payload),
+    )
+    assert result.connector == "weather"
+    assert len(result.items) == 2
+    assert result.items[0].latitude == 50.0
