@@ -80,6 +80,20 @@ def test_exact_evidence_location_preserves_structured_offsets_and_hash(tmp_path,
         create_evidence_location(db, evidence, "text", line_start=3, line_end=1)
 
 
+def test_schema_migration_removes_legacy_evidence_location_uniqueness(tmp_path, monkeypatch):
+    database = tmp_path / "legacy.sqlite3"
+    monkeypatch.setattr("app.db.DATABASE_PATH", database)
+    legacy = sqlite3.connect(database)
+    legacy.execute("CREATE TABLE evidence_locations (id INTEGER PRIMARY KEY, evidence_id INTEGER NOT NULL UNIQUE, locator_type TEXT NOT NULL)")
+    legacy.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    legacy.commit()
+    legacy.close()
+    init_db()
+    db = sqlite3.connect(database)
+    indexes = db.execute("PRAGMA index_list(evidence_locations)").fetchall()
+    assert not any(index[2] for index in indexes)
+
+
 def test_annotations_are_workspace_scoped_and_targeted(tmp_path, monkeypatch):
     db, workspace, item, evidence = prepared_db(tmp_path, monkeypatch)
     claim = create_claim(db, workspace, "A claim")
