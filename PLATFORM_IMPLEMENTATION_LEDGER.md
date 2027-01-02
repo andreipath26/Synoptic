@@ -332,3 +332,19 @@ No Phase 1 work has started.
 ## Sequence status
 
 Any phases, batches, implementation orders, or rollout sequences written in this supporting document are historical or subject-specific source material. The only active implementation sequence is in [ROADMAP.md](ROADMAP.md).
+
+## Status corrections from complete Phase 0 audit — 2027-01-02
+
+The following distinctions are authoritative:
+
+- Core claim persistence, evidence links, and explicit support/contradict/neutral stances: Implemented foundation.
+- Automatic source-independent corroboration and contradiction analysis: Planned.
+- Verification state transitions, review history, withdrawals, retractions, and dedicated review UI: Planned/Partial, not Implemented.
+- Deterministic item clustering and incident suggestions: Implemented foundation.
+- Durable events, incident lifecycle, event versions, affected-area state, and replay: Planned.
+- Source catalog metadata: Implemented.
+- A connector: Implemented only when catalog entry, schema, dispatcher, configuration, tests, and documentation all agree. Weather, FIRMS, ReliefWeb, and atom currently require reconciliation as recorded in ROADMAP.md.
+- PWA static-shell support: Partial. Offline data storage, mutation queue, conflict resolution, and synchronization: Planned.
+- CI/build/package smoke workflow: Partial release qualification, not full production CI.
+
+The complete current defect list is in the Phase 0 audit section of ROADMAP.md. Do not mark any item Implemented until the execution-lock definition and phase gate evidence are satisfied.
