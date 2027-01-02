@@ -31,6 +31,9 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.lock
 python -m pip install --no-deps .
 
+npm --prefix frontend ci
+npm --prefix frontend run build
+
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -41,6 +44,8 @@ curl http://127.0.0.1:8000/health
 ```
 
 The API documentation is available at `http://127.0.0.1:8000/docs`. Stop the server with `Ctrl-C`.
+
+The compiled frontend is served by the same FastAPI process. If you intentionally skip the frontend build, the API remains available at `/docs` and `/health`, but `/` will return `404` because no dashboard files exist yet.
 
 The default database is created in the current working directory. To place it elsewhere, set `SYNOPTIC_DATABASE` before starting Synoptic:
 
@@ -92,7 +97,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Use the Vite URL printed by npm. Build the production frontend with `npm --prefix frontend run build`.
+Use the Vite URL printed by npm; its `/api` requests are proxied to the local backend on port 8000. Build the production frontend with `npm --prefix frontend run build`.
 
 ## What is implemented
 
