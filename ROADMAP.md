@@ -7934,6 +7934,17 @@ metadata, with a regression test. The complete local backend suite now reports
 115 passed. G0 remains OPEN pending the remaining Phase 0 work and final
 archive/hash refresh.
 
+## Phase 0 qualification update — 2027-01-02T00:42Z
+
+The schema/evidence batch is now verified. Versioned migration tracking was
+added, legacy `evidence_locations.evidence_id UNIQUE` schemas are rebuilt
+safely, multiple typed locations per evidence fragment are supported, and the
+plural locations API is available. The complete local backend suite reports
+116 passed. GitHub Actions runs 193, 194, and 195 passed. G0 remains OPEN only
+because the remaining Phase 0 transaction-boundary, final archive/hash,
+browser/security/accessibility/offline/API-contract, and other explicitly
+listed qualification work is not complete.
+
 # 15. Phase 0 live status — 2027-01-02T00:31Z
 
 This is the newest authority section and supersedes the earlier Phase 0 table

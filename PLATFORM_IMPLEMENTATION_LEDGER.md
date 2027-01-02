@@ -200,3 +200,8 @@ archive/hash refresh are still required.
 
 The source metadata reconciliation slice is now verified by a regression test;
 the complete local backend suite reports 115 passed. G0 remains OPEN.
+
+The schema/evidence batch is now qualified: migration tests, multiple evidence
+locations, and the plural locations API are covered; the full local suite is
+116 passed, and GitHub Actions runs 193–195 passed. G0 remains OPEN for the
+remaining Phase 0 work.
