@@ -23457,3 +23457,29 @@ This does not close G0. The workflow does not yet cover browser behavior, fronte
 ## Archive delta
 
 The synchronized archive's PLATFORM_IMPLEMENTATION_LEDGER.md copy was refreshed after the Phase 0 qualification evidence update. Current ledger blob SHA: cc01b4ba70375e57db132aa4a0c070b41c7a3c5e.
+
+## Phase 0 remediation progress — live main
+
+The following Phase 0 work has now been implemented on main and is awaiting the final qualification run for the latest commits:
+
+- P0-003: ingestion lock release and unfinished-run cleanup now execute through an exception-safe wrapper.
+- P0-004: invalid parser evidence locations now raise visible errors instead of being silently discarded.
+- P0-005: duplicate normalized content now retains a provenance record for each independent raw source observation.
+- P0-007: a centralized outbound URL policy now rejects non-HTTP targets, embedded credentials, localhost, local hostnames, and special/private IP literals for discovery and source connectors. DNS-rebinding protection and workspace allowlists remain open hardening work.
+- P0-001/P0-002: atom and weather source contracts were aligned; configured ReliefWeb appname and weather query parameters are now dispatched. FIRMS remains explicitly credential/configuration-bound and is not accepted as a normal source kind yet.
+- P0-006/P0-012/P0-013: isolated test fixtures, direct route qualification, coverage reporting, package smoke qualification, Docker build/health qualification, and frontend qualification were added by the Phase 0 test/deployment batch.
+- P0-008/P0-023/P0-024/P0-025/P0-026: Docker, Debian, dependency, package architecture, version discovery, non-root/healthcheck, and CI qualification were aligned. The successful qualification run 164 is recorded in the ledger.
+
+Still open before G0:
+
+- complete verification of the latest commits through the qualification workflow;
+- transaction boundaries for the full ingestion lifecycle;
+- source-family and duplicate-item model decisions beyond provenance preservation;
+- schema migration framework and upgrade tests;
+- evidence-location multiplicity and full locator history;
+- source metadata reconciliation for already-ingested items;
+- full browser, security, accessibility, offline, and API-contract qualification;
+- final archive/hash refresh after all documentation changes;
+- explicit resolution of any remaining connector and deployment findings.
+
+Phase 1 remains blocked.
