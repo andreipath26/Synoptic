@@ -348,6 +348,33 @@ def update_source(workspace_id: int, source_id: int, payload: SourceUpdate) -> S
             raise HTTPException(409, "This source is already in the workspace") from exc
         raise
     after = dict(rows("SELECT * FROM sources WHERE id = ?", (source_id,))[0])
+    # Source metadata is part of the normalized item contract. Reconcile all
+    # previously collected items immediately so search and analysis do not
+    # retain stale language/country/scope values after an edit.
+    coverage = [value for value in (after.get("coverage_countries") or "").split(",") if value]
+    item_scope = "international" if len(coverage) > 1 else ("country" if after.get("publisher_country") else None)
+    execute(
+        "UPDATE items SET language = ?, country = ?, geographic_scope = ? WHERE source_id = ? AND workspace_id = ?",
+        (
+            (after.get("languages") or "").split(",")[0] or None,
+            after.get("publisher_country"),
+            item_scope,
+            source_id,
+            workspace_id,
+        ),
+    )
+    # FTS5 does not support a reliable UPDATE with a subquery on every SQLite
+    # build. Replace only the affected rows through the same safe upsert path
+    # used during ingestion.
+    for item in rows(
+        "SELECT id, title, summary, matched_topics, language, country, region "
+        "FROM items WHERE source_id = ? AND workspace_id = ?",
+        (source_id, workspace_id),
+    ):
+        execute(
+            "INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (item["id"], item["title"], item["summary"], item["matched_topics"], item["language"], item["country"], item["region"]),
+        )
     execute("INSERT INTO source_history(workspace_id, source_id, event_type, previous_url, details) VALUES (?, ?, 'updated', ?, ?)", (workspace_id, source_id, before.get("url"), json.dumps({"before": before, "after": after}, sort_keys=True, default=str)))
     return _source(after)
 
