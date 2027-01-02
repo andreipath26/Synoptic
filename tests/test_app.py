@@ -23,6 +23,36 @@ def test_health() -> None:
         assert response.json()["status"] == "ok"
 
 
+def test_source_metadata_changes_reconcile_existing_items() -> None:
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Metadata reconciliation"}).json()
+        source = client.post(
+            f"/api/workspaces/{workspace['id']}/sources",
+            json={"name": "Metadata source", "url": "https://example.test/metadata.xml"},
+        ).json()
+        result = type(
+            "Result",
+            (),
+            {
+                "items": [FeedItem("Metadata item", "https://example.test/item", "Summary", None, "metadata-hash")],
+                "etag": None,
+                "last_modified": None,
+                "raw_payload": "{}",
+            },
+        )()
+        with patch("app.main.collect_source", return_value=result):
+            assert client.post(f"/api/workspaces/{workspace['id']}/ingest").status_code == 200
+        updated = client.patch(
+            f"/api/workspaces/{workspace['id']}/sources/{source['id']}",
+            json={"languages": ["fr"], "publisher_country": "FR", "coverage_countries": ["FR", "BE"]},
+        )
+        assert updated.status_code == 200, updated.text
+        item = client.get(f"/api/workspaces/{workspace['id']}/items").json()[0]
+        assert item["language"] == "fr"
+        assert item["country"] == "FR"
+        assert item["geographic_scope"] == "international"
+
+
 def test_workspace_and_source_lifecycle() -> None:
     with TestClient(app) as client:
         workspace = client.post(
