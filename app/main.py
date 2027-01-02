@@ -849,6 +849,11 @@ def search_items(
     source_id: int | None = None,
     after: str | None = None,
     before: str | None = None,
+    modality: str | None = None,
+    observation_type: str | None = None,
+    has_evidence: bool | None = None,
+    confidence_min: float | None = Query(default=None, ge=0, le=1),
+    entity_id: int | None = None,
 ) -> list[Item]:
     if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
         raise HTTPException(404, "Workspace not found")
@@ -871,6 +876,22 @@ def search_items(
     if before:
         filters.append("COALESCE(i.published_at, i.collected_at) <= ?")
         params.append(before)
+    if modality:
+        filters.append("EXISTS (SELECT 1 FROM sources s WHERE s.id = i.source_id AND s.modality = ?)")
+        params.append(modality)
+    if observation_type:
+        filters.append("i.observation_type = ?")
+        params.append(observation_type)
+    if has_evidence is True:
+        filters.append("EXISTS (SELECT 1 FROM evidence_fragments ef WHERE ef.item_id = i.id)")
+    elif has_evidence is False:
+        filters.append("NOT EXISTS (SELECT 1 FROM evidence_fragments ef WHERE ef.item_id = i.id)")
+    if confidence_min is not None:
+        filters.append("EXISTS (SELECT 1 FROM evidence_fragments ef WHERE ef.item_id = i.id AND ef.confidence >= ?)")
+        params.append(confidence_min)
+    if entity_id is not None:
+        filters.append("EXISTS (SELECT 1 FROM item_entities ie WHERE ie.item_id = i.id AND ie.entity_id = ?)")
+        params.append(entity_id)
     params.append(limit)
     try:
         result_rows = rows(
@@ -886,6 +907,36 @@ def search_items(
             (workspace_id, f"%{q}%", f"%{q}%", limit),
         )
     return [_item(row) for row in result_rows]
+
+
+@app.get("/api/workspaces/{workspace_id}/analysis/time-series")
+def time_series(workspace_id: int, bucket: str = Query("day", pattern="^(hour|day|week|month)$"), limit: int = Query(366, ge=1, le=2_000)) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    formats = {"hour": "%Y-%m-%dT%H", "day": "%Y-%m-%d", "week": "%Y-W%W", "month": "%Y-%m"}
+    date_format = formats[bucket]
+    return [dict(row) for row in rows(
+        f"""SELECT strftime('{date_format}', COALESCE(published_at, collected_at)) AS bucket,
+                   COUNT(*) AS observations, COUNT(DISTINCT source_id) AS sources,
+                   COUNT(DISTINCT country) AS countries
+            FROM items WHERE workspace_id = ? GROUP BY bucket
+            ORDER BY bucket DESC LIMIT ?""", (workspace_id, limit)
+    )]
+
+
+@app.get("/api/workspaces/{workspace_id}/analysis/source-comparison")
+def source_comparison(workspace_id: int) -> list[dict]:
+    if not rows("SELECT id FROM workspaces WHERE id = ?", (workspace_id,)):
+        raise HTTPException(404, "Workspace not found")
+    return [dict(row) for row in rows(
+        """SELECT s.id AS source_id, s.name, s.modality, s.source_family,
+                  s.publisher_country, COUNT(i.id) AS observations,
+                  COUNT(DISTINCT i.country) AS countries,
+                  MAX(COALESCE(i.published_at, i.collected_at)) AS latest_observation,
+                  SUM(CASE WHEN EXISTS (SELECT 1 FROM evidence_fragments ef WHERE ef.item_id = i.id) THEN 1 ELSE 0 END) AS evidenced_observations
+           FROM sources s LEFT JOIN items i ON i.source_id = s.id
+           WHERE s.workspace_id = ? GROUP BY s.id ORDER BY observations DESC, s.name""", (workspace_id,)
+    )]
 
 
 @app.get("/api/workspaces/{workspace_id}/coverage")
