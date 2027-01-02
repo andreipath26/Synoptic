@@ -53,6 +53,37 @@ def test_source_metadata_changes_reconcile_existing_items() -> None:
         assert item["geographic_scope"] == "international"
 
 
+def test_source_ingestion_rolls_back_raw_items_and_health_on_processing_failure() -> None:
+    from app.db import rows
+
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Transactional ingestion"}).json()
+        source = client.post(
+            f"/api/workspaces/{workspace['id']}/sources",
+            json={"name": "Transactional source", "url": "https://example.test/transaction.xml"},
+        ).json()
+        result = type(
+            "Result",
+            (),
+            {
+                "items": [FeedItem("Rollback item", "https://example.test/rollback", "Summary", None, "rollback-hash")],
+                "etag": None,
+                "last_modified": None,
+                "raw_payload": "rollback-payload",
+            },
+        )()
+        with patch("app.main.collect_source", return_value=result), patch(
+            "app.main._persist_parser_location", side_effect=RuntimeError("forced processing failure")
+        ):
+            try:
+                client.post(f"/api/workspaces/{workspace['id']}/ingest")
+            except RuntimeError:
+                pass
+        assert rows("SELECT id FROM items WHERE content_hash = ?", ("rollback-hash",)) == []
+        assert rows("SELECT id FROM raw_observations WHERE source_id = ?", (source["id"],)) == []
+        assert rows("SELECT id FROM source_health_events WHERE source_id = ?", (source["id"],)) == []
+
+
 def test_workspace_and_source_lifecycle() -> None:
     with TestClient(app) as client:
         workspace = client.post(
