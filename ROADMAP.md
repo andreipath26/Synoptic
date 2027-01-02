@@ -7951,6 +7951,17 @@ the remaining Phase 0 reconciliation, qualification, archive refresh, and gate
 closure evidence above. PRs 2 and 3 are merged into main, but merging them does
 not close G0 by itself.
 
+# 16. Phase 0 qualification update — 2027-01-02T00:34Z
+
+GitHub Actions run 184 (`Preserve executable Debian packaging scripts`) passed
+the post-merge Debian/Docker qualification gate after restoring executable
+modes on both Debian launcher scripts. The gate sequence now has local backend
+evidence (`114 passed`), a passing frontend production/PWA build, and a passing
+post-merge packaging/deployment workflow. G0 remains OPEN because the final
+archive/hash refresh and the remaining migration, transaction, evidence,
+metadata, browser, security, accessibility, offline, and API-contract work are
+not yet complete.
+
 ---
 
 ## Roadmap authority
