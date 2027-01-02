@@ -214,5 +214,8 @@ The six-point Phase 0 qualification batch is now implemented: browser/API
 contract checks, centralized security coverage, accessibility checks, offline
 runtime/PWA checks, OpenAPI contract tests, and a reproducible 111-file
 SHA-256 archive manifest with a verification script. Local backend tests remain
-119 passed; frontend tests/build and archive verification passed. G0 remains
-OPEN pending the CI Chromium/browser qualification result.
+119 passed; frontend tests/build and archive verification passed. GitHub Actions
+run 208 passed the browser, accessibility, offline/PWA, API, archive,
+Debian-package, Docker, and backend qualification steps. This six-point batch
+is CLOSED. G0 remains OPEN only for separate Phase 0 ledger items outside this
+batch; Phase 1 remains locked.
