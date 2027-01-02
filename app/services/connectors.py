@@ -14,6 +14,7 @@ from app.services.public_data import PublicDataConfigurationError, fetch_gdacs, 
 from app.services.universal import fetch_universal
 from app.services.local_files import ingest_local_file
 from app.services.media import fetch_media
+from app.services.network_policy import validate_public_http_url
 
 
 @dataclass
@@ -26,6 +27,8 @@ class ConnectorResult:
 
 def collect_source(source, *, feed_fetcher=fetch_feed, gdelt_fetcher=fetch_gdelt_events, webpage_fetcher=fetch_webpage) -> ConnectorResult:
     kind = source["kind"]
+    if kind != "file":
+        validate_public_http_url(source["url"])
     if kind == "gdelt":
         items = gdelt_fetcher()
         return ConnectorResult(items, raw_payload=json.dumps([item.__dict__ for item in items]))
