@@ -11,30 +11,73 @@ export SYNOPTIC_DATABASE="${SYNOPTIC_DATABASE:-$DATA_DIR/synoptic.db}"
 export SYNOPTIC_AUTO_INGEST="${SYNOPTIC_AUTO_INGEST:-1}"
 export SYNOPTIC_FRONTEND_DIST="$APP_DIR/frontend-dist"
 
-PORT="${SYNOPTIC_PORT:-8000}"
-if (echo >/dev/tcp/127.0.0.1/"$PORT") >/dev/null 2>&1; then
-  for candidate in $(seq 8001 8010); do
-    if ! (echo >/dev/tcp/127.0.0.1/"$candidate") >/dev/null 2>&1; then
+is_synoptic_pid() {
+  local pid="$1"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  [[ -r "/proc/$pid/cmdline" ]] || return 1
+  tr '\0' ' ' < "/proc/$pid/cmdline" | grep -Eq 'python3? -m uvicorn app\.main:app|uvicorn app\.main:app'
+}
+
+read_pid_file() {
+  local pid saved_port
+  [[ -f "$PID_FILE" ]] || return 1
+  read -r pid saved_port < "$PID_FILE" || return 1
+  if is_synoptic_pid "$pid" && [[ "$saved_port" =~ ^[0-9]+$ ]]; then
+    PID="$pid"
+    PORT="$saved_port"
+    return 0
+  fi
+  rm -f "$PID_FILE"
+  return 1
+}
+
+port_is_open() {
+  (echo >/dev/tcp/127.0.0.1/"$1") >/dev/null 2>&1
+}
+
+choose_port() {
+  local candidate
+  if ! port_is_open "$PORT"; then
+    return
+  fi
+  for candidate in $(seq $((PORT + 1)) $((PORT + 10))); do
+    if ! port_is_open "$candidate"; then
       PORT="$candidate"
-      break
+      return
     fi
   done
-fi
+  echo "No free port found in range $PORT-$((PORT + 10))" >&2
+  exit 1
+}
 
-URL="http://127.0.0.1:$PORT/"
 PID_FILE="$LOG_DIR/server.pid"
-if [[ ! -f "$PID_FILE" ]] || ! kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+PORT="${SYNOPTIC_PORT:-8000}"
+PID=""
+if ! read_pid_file; then
+  choose_port
+  URL="http://127.0.0.1:$PORT/"
   nohup python3 -m uvicorn app.main:app --host 127.0.0.1 --port "$PORT" \
     >>"$LOG_DIR/server.log" 2>&1 &
-  echo $! > "$PID_FILE"
+  PID=$!
+  printf '%s %s\n' "$PID" "$PORT" > "$PID_FILE"
+  ready=0
   for _ in $(seq 1 50); do
     if command -v curl >/dev/null 2>&1 && curl --silent --fail --max-time 1 "$URL/health" >/dev/null 2>&1; then
+      ready=1
       break
     fi
     sleep 0.1
   done
+  if [[ "$ready" != 1 ]]; then
+    echo "Synoptic failed to become healthy; see $LOG_DIR/server.log" >&2
+    if is_synoptic_pid "$PID"; then kill "$PID" 2>/dev/null || true; fi
+    rm -f "$PID_FILE"
+    exit 1
+  fi
 fi
 
+URL="http://127.0.0.1:$PORT/"
 if command -v chromium >/dev/null 2>&1; then
   chromium --app="$URL" >/dev/null 2>&1 &
 elif command -v google-chrome >/dev/null 2>&1; then
