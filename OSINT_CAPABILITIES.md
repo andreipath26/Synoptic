@@ -526,3 +526,9 @@ Synoptic has a rounded OSINT capability when users can:
 - work without paid providers;
 - run locally or on a self-hosted server;
 - operate within clear legal, privacy, and safety boundaries.
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.

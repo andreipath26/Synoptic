@@ -330,7 +330,7 @@ The pipeline should be modular and observable. A failed source must not stop all
 
 ## Current implementation
 
-The repository currently contains the first backend foundation.
+The repository currently contains a functioning deterministic backend and research foundation. Its verified status is maintained in ROADMAP.md.
 
 Implemented:
 
@@ -352,7 +352,7 @@ Implemented:
 - Docker Compose deployment;
 - initial API tests.
 
-The implementation is intentionally backend-first. The full configurable dashboard is planned after the ingestion and research foundations are expanded.
+The backend foundation and a functional Preact/Vite dashboard are present. The complete configurable workflow dashboard remains partial and is tracked in ROADMAP.md.
 
 ### Current API endpoints
 
@@ -433,8 +433,8 @@ curl 'http://127.0.0.1:8000/api/workspaces/1/items?q=python&topic=security'
 
 ### Frontend
 
-- TypeScript;
-- React;
+- Preact and JSX;
+- Vite;
 - responsive web application;
 - accessible component system;
 - progressive web application support;
@@ -851,3 +851,52 @@ used by the headless deployment and opens the bundled GUI in an application
 window when Chromium or Google Chrome is available, otherwise in the default
 browser. The exact GUI target is documented in
 [docs/design/SYNOPTIC_UI_REFERENCE.md](docs/design/SYNOPTIC_UI_REFERENCE.md).
+
+
+## God’s Eye View integration roadmap
+
+God’s Eye View findings are retained as supporting integration research. The authoritative implementation order and status are in [ROADMAP.md](ROADMAP.md).
+
+It covers:
+
+- source/provider manifests and normalized snapshots;
+- evidence, claims, entities, locations, and provenance;
+- typed tools and workflow runs;
+- geospatial extraction, verification, routing, and reachability;
+- deterministic voice commands and optional speech adapters;
+- MCP/API integration;
+- bounded small-model research;
+- security, privacy, licensing, resource adaptation, testing, and phased delivery.
+
+God’s Eye View is used as an architectural reference. Synoptic remains deterministic and usable with model inference disabled.
+
+
+### AlternativeTo six-product integration
+
+The God’s Eye View integration roadmap now includes the complete audit of all six alternatives listed on AlternativeTo: World Monitor, World Wide View, World Monitor GDELT, War Monitor, World News Pulse, and Mappit.
+
+The expansion covers deterministic event intelligence, source-family deduplication, verification states, reconciliation, place-time research, historical replay, geospatial provenance, alert lifecycles, permissioned plugins, GDELT media signals, MCP/API parity, collaboration, and an optional isolated forecasting ledger.
+
+See [ROADMAP.md](ROADMAP.md) for the authoritative plan and the God’s Eye View document for supporting research.
+
+ 
+Forecasting is now a first-class roadmap capability. Synoptic will support transparent forecasts of future incidents, conflicts, disruptions, hazards, and other measurable outcomes using historical and live evidence. The deterministic forecasting path comes first; model-assisted forecasts remain optional, bounded, validated, and clearly separated from observed facts.
+
+
+The Synoptic roadmap defines six canonical workflow modes: Follow, Research, Incident, Field, Idea, and Forecast. Only the capabilities marked Implemented in ROADMAP.md are currently complete.
+
+Full details are in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+## Authoritative roadmap
+
+The single source of truth for implementation order and completion status is [ROADMAP.md](ROADMAP.md).
+
+## Verified repository baseline — 2027-01-02
+
+The current implementation is a deterministic backend/research foundation, not the complete platform. It contains FastAPI, SQLite, source CRUD, RSS/Atom, webpages, GDELT, selected public data, universal lightweight ingestion, local file import, raw observations, provenance, evidence, claims, clustering, entities, timelines, research packets, deterministic commands, browser speech input, Preact/Vite, Docker, Debian packaging, and backend tests.
+
+The full implementation status, unresolved defects, phase gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). In particular, offline synchronization, live streaming, alerts, geospatial intelligence, first-class workflow modes, forecasting, MCP, CLI, authentication, permissions, secure submissions, migrations, frontend/browser qualification, and hardened deployment are not yet complete.
+
+## Sequence status
+
+Any phases, batches, implementation orders, or rollout sequences written in this supporting document are historical or subject-specific source material. The only active implementation sequence is in [ROADMAP.md](ROADMAP.md).

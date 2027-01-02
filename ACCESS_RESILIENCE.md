@@ -249,3 +249,9 @@ Access resilience is successful when:
 8. the system never claims to have current data when it only has stale data;
 9. content integrity is preserved across routes;
 10. no DRM, authentication, paywall, or unauthorised broadcast bypass is required.
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.

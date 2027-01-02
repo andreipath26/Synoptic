@@ -668,3 +668,103 @@ Synoptic is complete when a user can:
 - run the system locally, on a server, or on a mobile/desktop client;
 - remain useful without paid data providers or external AI.
 
+
+
+## 22. God’s Eye View architectural integration
+
+The live God’s Eye View repository has been audited as an architectural reference. Synoptic must adopt the following patterns while remaining a deterministic, free-first research platform:
+
+- declarative source manifests with coverage, limits, freshness, fallback, attribution, licence, credentials, and kill-switch metadata;
+- provider adapters that return normalized snapshots rather than leaking upstream response formats;
+- explicit current, stale, partial, fallback, degraded, and unavailable states;
+- raw observations, item versions, evidence fragments, claims, entities, locations, timelines, contradictions, and source lineage;
+- one typed query/action tool catalog with schemas, structured results, stable errors, cancellation, and interceptors;
+- separate tool surfaces for internal workflows, API, MCP, CLI, voice, and administration;
+- workflow definitions separated from tool implementations and run records;
+- run lifecycle with queued, running, succeeded, failed, and cancelled states;
+- immutable renderer-neutral research artifacts;
+- explicit point, line, polygon, corridor, area, route, and global scopes;
+- geocoded locations with ambiguity, confidence, temporal validity, and source evidence;
+- deterministic OSRM/Valhalla-style routing and reachability behind a provider interface;
+- transport-neutral voice sessions with push-to-talk, cancellation, confirmation, transcripts, and audit records;
+- voice as an interface to the deterministic command layer, not a separate AI assistant;
+- MCP as a thin adapter around the canonical tool catalog;
+- fixed provider registries, SSRF protection, redirect validation, quotas, timeouts, byte limits, and server-side credentials;
+- machine-readable licence and attribution governance for every source;
+- lazy loading, bounded queues, provider budgets, cache policy, and workload-aware resource adaptation;
+- contract, fixture, deterministic integration, security-negative, geospatial, voice, browser, deployment, and recovery tests.
+
+The full phase-by-phase plan is maintained in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md). No God’s Eye View data, visual stack, cloud voice dependency, or provider-specific implementation is to be imported wholesale without separate technical, security, and licensing review.
+
+
+## 23. AlternativeTo six-product integration
+
+The God’s Eye View alternative audit expands the completion requirements with:
+
+- normalized event records separate from source items;
+- source-family and syndication-aware deduplication;
+- deterministic verification states and downgrade/retraction paths;
+- reconciliation jobs and historical replay;
+- place-and-time research threads;
+- geospatial location roles, confidence, and provenance;
+- deterministic alerts with corroboration, freshness, geofences, escalation, cooldown, and delivery audit;
+- permissioned source/plugin extensions;
+- GDELT media-signal ingestion with media-volume bias disclosure;
+- durable map layers, user annotations, collections, and visibility controls;
+- canonical REST, MCP, CLI, voice, and scheduled-job surfaces;
+- optional forecast records with probability history and Brier scoring, kept separate from observed facts;
+- source-licence, privacy, security, and resource governance.
+
+The full product-by-product findings and implementation sequence are in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+
+## 24. First-class forecasting
+
+Forecasting is a required Synoptic product subsystem, not merely an optional AI feature.
+
+Synoptic must forecast future incidents, conflicts, disruptions, hazards, and user-defined outcomes from historical and live evidence while clearly separating:
+
+- observed facts;
+- deterministic indicators;
+- hypotheses;
+- forecast probabilities;
+- model interpretations;
+- resolved outcomes.
+
+The inference-free forecasting path must support explainable historical and live indicators, including event frequency, recurrence, velocity, escalation, geographic spread, source independence, corroboration, seasonality, change points, persistence, missing-data penalties, and leading indicators.
+
+Every forecast must define a precise question, scope, outcome, horizon, baseline, evidence snapshot, assumptions, counterevidence, method, probability, uncertainty, resolution criteria, and later outcome. Forecasts must be versioned and calibrated with backtesting, Brier scores, reliability diagrams, and performance by domain, geography, horizon, and methodology.
+
+Model-assisted forecasting is optional and must be bounded, validated, provenance-linked, and visibly distinct from deterministic forecasting. Synoptic must never present forecasts as certainties or operational guarantees.
+
+
+## 25. Complete capability and operational scope
+
+Synoptic is a general-purpose, local-first, free-first information, research, incident, field, idea, and forecasting platform. Its five shared workflow modes are Follow, Research, Incident, Field, and Idea.
+
+Completion now also requires:
+
+- multimodal and repository source coverage;
+- exact evidence locators and full provenance;
+- source-family independence and verification;
+- event/entity/location/timeline modelling;
+- humanitarian and disaster coordination;
+- offline field workflows and queued synchronization;
+- secure tip-line isolation;
+- MISP/OpenCTI interoperability where appropriate;
+- route-aware geospatial analysis;
+- deterministic alerts and forecast calibration;
+- REST, MCP, CLI, voice, and deployment parity;
+- honest free-first and model-disabled operation.
+
+The platform must remain public-interest research and coordination software, not a tactical targeting system, intrusion framework, covert surveillance system, or safety guarantee. The full scope and revised implementation order are maintained in [GODS_EYE_VIEW_INTEGRATION_ROADMAP.md](GODS_EYE_VIEW_INTEGRATION_ROADMAP.md).
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.
+
+## Sequence status
+
+Any phases, batches, implementation orders, or rollout sequences written in this supporting document are historical or subject-specific source material. The only active implementation sequence is in [ROADMAP.md](ROADMAP.md).

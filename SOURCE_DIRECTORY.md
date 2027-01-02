@@ -30,3 +30,9 @@ The directory layer does not require a paid data subscription. Some registries m
 ## Scope
 
 Directory records are not automatically ingested. Synoptic avoids downloading thousands of datasets blindly. It lets the user search, inspect, select, and then add the sources that match the workspace scope.
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.

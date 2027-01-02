@@ -274,3 +274,13 @@ The same workspace can combine all modalities. A user should be able to ask for:
 10. Add modality-aware dashboard filters and evidence views.
 
 Synoptic is an information aggregation platform, not an RSS reader with extra buttons.
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.
+
+## Sequence status
+
+Any phases, batches, implementation orders, or rollout sequences written in this supporting document are historical or subject-specific source material. The only active implementation sequence is in [ROADMAP.md](ROADMAP.md).

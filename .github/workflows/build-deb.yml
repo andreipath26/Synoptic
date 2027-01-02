@@ -3,10 +3,12 @@ name: Build Synoptic Debian package
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-deb:
@@ -27,10 +29,21 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install Python build dependencies
+      - name: Read project version
+        id: project-version
+        run: |
+          version=$(python - <<'PY'
+          import tomllib
+          from pathlib import Path
+          print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])
+          PY
+          )
+          echo "SYNOPTIC_VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install project and qualification dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install fastapi "uvicorn[standard]" feedparser httpx socksio python-multipart pytest pypdf python-docx odfpy
+          python -m pip install -e ".[test,documents]"
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -40,11 +53,15 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      - name: Run backend tests
+      - name: Compile Python sources
+        run: python -m compileall -q app tests
+
+      - name: Run backend tests with coverage
         env:
           SYNOPTIC_AUTO_INGEST: "0"
           SYNOPTIC_SCHEDULER_ENABLED: "0"
-        run: python -m pytest -q
+        run: |
+          python -m pytest -q             --cov=app             --cov-report=term-missing             --cov-report=xml:coverage.xml
 
       - name: Smoke-test application API
         env:
@@ -66,23 +83,34 @@ jobs:
 
       - name: Validate Debian package
         run: |
-          test -s synoptic_0.1.0_all.deb
-          dpkg-deb --info synoptic_0.1.0_all.deb
-          dpkg-deb --contents synoptic_0.1.0_all.deb > deb-contents.txt
+          package=$(find . -maxdepth 1 -type f -name "synoptic_${SYNOPTIC_VERSION}_*.deb" -print -quit)
+          test -n "$package"
+          test -s "$package"
+          echo "SYNOPTIC_PACKAGE=$package" >> "$GITHUB_ENV"
+          dpkg-deb --info "$package"
+          test "$(dpkg-deb --field "$package" Architecture)" = "$(dpkg --print-architecture)"
+          dpkg-deb --field "$package" Depends | grep -q "desktop-file-utils"
+          dpkg-deb --contents "$package" > deb-contents.txt
           grep -q "./usr/bin/synoptic" deb-contents.txt
           grep -q "./usr/lib/synoptic/frontend-dist/" deb-contents.txt
+          grep -q "./usr/lib/synoptic/vendor/BUILD-MANIFEST.txt" deb-contents.txt
 
       - name: Smoke-test packaged application
         env:
           SYNOPTIC_AUTO_INGEST: "0"
           SYNOPTIC_SCHEDULER_ENABLED: "0"
         run: |
+          package=$(find . -maxdepth 1 -type f -name "synoptic_${SYNOPTIC_VERSION}_*.deb" -print -quit)
+          test -n "$package"
           package_root=$(mktemp -d)
           trap 'rm -rf "$package_root"' EXIT
-          dpkg-deb --extract synoptic_0.1.0_all.deb "$package_root"
+          dpkg-deb --extract "$package" "$package_root"
           PYTHONPATH="$package_root/usr/lib/synoptic/vendor:$package_root/usr/lib/synoptic" \
             SYNOPTIC_DATABASE="$package_root/synoptic.db" \
             python - <<'PY'
+          import pypdf
+          import docx
+          import odf
           from fastapi.testclient import TestClient
           from app.main import app
 
@@ -91,21 +119,32 @@ jobs:
               assert client.get("/").status_code == 200
           PY
 
-      - name: Upload Debian package
+      - name: Build Docker image
+        run: docker build --tag synoptic:qualification .
+
+      - name: Smoke-test Docker image
+        run: |
+          container_id=$(docker run --detach             --publish 127.0.0.1:18000:8000             --env SYNOPTIC_AUTO_INGEST=0             --env SYNOPTIC_SCHEDULER_ENABLED=0             synoptic:qualification)
+          cleanup() {
+            docker logs "$container_id" || true
+            docker rm --force "$container_id" >/dev/null
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18000/health >/tmp/synoptic-health.json; then
+              break
+            fi
+            sleep 2
+          done
+          test -s /tmp/synoptic-health.json
+          grep -q '"status":"ok"' /tmp/synoptic-health.json
+
+      - name: Upload qualification artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: synoptic-deb
-          path: synoptic_0.1.0_all.deb
+          name: synoptic-qualification
+          path: |
+            ${{ env.SYNOPTIC_PACKAGE }}
+            coverage.xml
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish GitHub release asset
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "synoptic-v0.1.0-build.${{ github.run_number }}" \
-            synoptic_0.1.0_all.deb \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Synoptic v0.1.0 build ${{ github.run_number }}" \
-            --notes "Synoptic Debian installer built and validated by GitHub Actions."

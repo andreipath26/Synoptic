@@ -454,3 +454,13 @@ Use FreshRSS as a reference for:
 - Efficient reading and source health.
 
 Do not fork FreshRSS, do not make RSS the center of Synoptic, and do not replace the current Python/Preact direction. Synoptic should absorb the best ingestion patterns and expand them into a general-purpose, user-configurable observation and research platform.
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.
+
+## Sequence status
+
+Any phases, batches, implementation orders, or rollout sequences written in this supporting document are historical or subject-specific source material. The only active implementation sequence is in [ROADMAP.md](ROADMAP.md).

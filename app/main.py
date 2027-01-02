@@ -57,6 +57,7 @@ from app.services.web import discover_feeds, fetch_webpage
 from app.services.local_files import MAX_FILE_BYTES, ingest_local_file
 from app.services.extended_ingestion import normalize_webhook
 from app.services.media_tools import extract_keyframes, transcribe_audio, image_region_evidence, MediaToolError
+from app.services.network_policy import OutboundURLPolicyError, validate_public_http_url
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -189,8 +190,8 @@ def _persist_parser_location(db, workspace_id: int, item_id: int, item) -> None:
     if location:
         try:
             service_create_evidence_location(db, evidence_row[0], str(metadata.get("locator_type") or "document"), **location)
-        except ValueError:
-            pass
+        except ValueError as exc:
+            raise ValueError(f"Invalid parser evidence location for item {item_id}: {exc}") from exc
 
 
 def _persist_extracted_locations(db, workspace_id: int, item_id: int, title: str, summary: str, source_url: str) -> None:
@@ -380,7 +381,10 @@ def discover_sources(url: str = Query(min_length=8, max_length=2048)) -> dict:
     if not url.startswith(("http://", "https://")):
         raise HTTPException(400, "Only HTTP and HTTPS URLs can be discovered")
     try:
+        validate_public_http_url(url)
         feeds = discover_feeds(url)
+    except OutboundURLPolicyError as exc:
+        raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(502, f"Could not inspect source: {type(exc).__name__}") from exc
     return {"url": url, "feeds": feeds}
@@ -441,6 +445,10 @@ def discover_web(
     category: list[str] = Query(default=[]),
     page: int = Query(1, ge=1, le=100),
 ) -> dict:
+    try:
+        validate_public_http_url(base_url)
+    except OutboundURLPolicyError as exc:
+        raise HTTPException(400, str(exc)) from exc
     result = search_searxng(q, base_url=base_url, language=language, categories=category, page=page)
     return {
         "query": result.query, "endpoint": result.endpoint, "format": result.format,
@@ -474,6 +482,26 @@ def source_health(workspace_id: int) -> list[dict]:
 
 @app.post("/api/workspaces/{workspace_id}/ingest", response_model=IngestionResult)
 def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResult:
+    lock_token = _acquire_collection_lock(workspace_id)
+    try:
+        return _ingest_workspace_locked(workspace_id, due_only, lock_token)
+    except Exception as exc:
+        execute(
+            """UPDATE ingestion_runs
+               SET finished_at = ?, errors = ?
+               WHERE id = (
+                   SELECT id FROM ingestion_runs
+                   WHERE workspace_id = ? AND finished_at IS NULL
+                   ORDER BY id DESC LIMIT 1
+               )""",
+            (_now(), f"{type(exc).__name__}: {exc}"[:500], workspace_id),
+        )
+        raise
+    finally:
+        _release_collection_lock(workspace_id, lock_token)
+
+
+def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str) -> IngestionResult:
     workspace_rows = rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))
     if not workspace_rows:
         raise HTTPException(404, "Workspace not found")
@@ -486,7 +514,6 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
         )
     else:
         source_rows = rows("SELECT * FROM sources WHERE workspace_id = ?", (workspace_id,))
-    lock_token = _acquire_collection_lock(workspace_id)
     run_id = execute("INSERT INTO ingestion_runs(workspace_id) VALUES (?)", (workspace_id,))
     inserted = 0
     fetched = 0
@@ -590,12 +617,16 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
                         "telemetry" if source["kind"] == "telemetry" else ("event" if source["kind"] in {"repository", "calendar", "webhook"} else "text"),
                     ),
                 )
-                if cursor.rowcount > 0:
+                item_row = db.execute(
+                    "SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?",
+                    (workspace_id, item.content_hash),
+                ).fetchone()
+                if item_row is None:
+                    continue
+                item_id = item_row[0]
+                is_new_item = cursor.rowcount > 0
+                if is_new_item:
                     inserted += 1
-                    item_id = db.execute(
-                        "SELECT id FROM items WHERE workspace_id = ? AND content_hash = ?",
-                        (workspace_id, item.content_hash),
-                    ).fetchone()[0]
                     source_languages = [value for value in (source["languages"] or "").split(",") if value]
                     item_language = source_languages[0] if source_languages else None
                     item_country = source["publisher_country"]
@@ -609,14 +640,14 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
                         "INSERT OR REPLACE INTO item_search(rowid, title, summary, matched_topics, language, country, region) VALUES (?, ?, ?, ?, ?, ?, ?)",
                         (item_id, item.title, item.summary, "\n".join(matched), item_language, item_country, None),
                     )
-                    db.execute(
-                        """INSERT INTO provenance_records
-                           (workspace_id, item_id, raw_observation_id, transformation)
-                           VALUES (?, ?, ?, ?)""",
-                        (workspace_id, item_id, raw_observation_id, "connector_normalisation_and_topic_matching"),
-                    )
                     _persist_parser_location(db, workspace_id, item_id, item)
                     _persist_extracted_locations(db, workspace_id, item_id, item.title, item.summary, item.url)
+                db.execute(
+                    """INSERT INTO provenance_records
+                       (workspace_id, item_id, raw_observation_id, transformation)
+                       VALUES (?, ?, ?, ?)""",
+                    (workspace_id, item_id, raw_observation_id, "connector_normalisation_and_topic_matching"),
+                )
 
         execute(
             """
@@ -642,7 +673,6 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
         """,
         (_now(), len(source_rows), fetched, inserted, "\n".join(errors), run_id),
     )
-    _release_collection_lock(workspace_id, lock_token)
     return IngestionResult(
         run_id=run_id,
         sources=len(source_rows),
@@ -966,7 +996,10 @@ def search_items(
             "SELECT i.* FROM items i JOIN item_search ON item_search.rowid = i.id WHERE "
             + " AND ".join(filters) + " ORDER BY rank LIMIT ?", tuple(params)
         )
-    except sqlite3.OperationalError:
+    except sqlite3.OperationalError as exc:
+        message = str(exc).lower()
+        if "fts5" not in message and "syntax error" not in message:
+            raise HTTPException(503, "Search index is unavailable") from exc
         result_rows = rows(
             "SELECT * FROM items WHERE workspace_id = ? AND (title LIKE ? OR summary LIKE ?) ORDER BY collected_at DESC LIMIT ?",
             (workspace_id, f"%{q}%", f"%{q}%", limit),

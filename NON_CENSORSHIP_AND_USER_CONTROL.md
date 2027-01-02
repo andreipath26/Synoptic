@@ -147,3 +147,9 @@ Its rule is:
 > Do not censor the user's research scope. Show the sources, explain the evidence, disclose uncertainty, and let the user decide.
 
 The platform should be transparent about access limitations and technical safety boundaries without restricting lawful subject matter.
+
+---
+
+## Roadmap authority
+
+This document is a supporting specification, research, design, policy, or status reference for Synoptic. The authoritative implementation order, dependencies, phase status, completion gates, and next work are maintained in [ROADMAP.md](ROADMAP.md). If this document conflicts with ROADMAP.md on implementation order or status, ROADMAP.md wins. This file remains authoritative only for detailed requirements within its narrowly defined subject.
