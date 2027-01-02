@@ -16,7 +16,7 @@ trap 'rm -rf "$STAGE" "$BUILD_VENV"' EXIT
 
 python3 -m venv "$BUILD_VENV"
 "$BUILD_VENV/bin/python" -m pip install --upgrade pip
-"$BUILD_VENV/bin/python" -m pip install --no-cache-dir "${ROOT_DIR}[docs]"
+"$BUILD_VENV/bin/python" -m pip install --no-cache-dir "${ROOT_DIR}[documents]"
 
 (cd "$ROOT_DIR/frontend" && npm ci && npm run build)
 
