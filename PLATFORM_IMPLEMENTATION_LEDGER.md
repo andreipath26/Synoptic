@@ -348,3 +348,9 @@ The following distinctions are authoritative:
 - CI/build/package smoke workflow: Partial release qualification, not full production CI.
 
 The complete current defect list is in the Phase 0 audit section of ROADMAP.md. Do not mark any item Implemented until the execution-lock definition and phase gate evidence are satisfied.
+
+## Phase 0 qualification evidence — 2027-01-02
+
+GitHub Actions workflow run 128 completed successfully for commit ccce2187411f9ac42471d708d3dd394a35fc85b0: frontend production build, backend pytest invocation, API health smoke test, Debian build, package validation, and extracted-package smoke checks passed according to the existing workflow.
+
+This does not close G0. The workflow does not yet cover browser behavior, frontend tests, Docker runtime, actual Debian installation/launcher behavior, migrations, security, accessibility, offline synchronization, or the complete failure-state contract. Those gaps remain active Phase 0 work.
