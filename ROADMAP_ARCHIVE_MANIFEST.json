@@ -77,7 +77,7 @@
     "frontend/package.json": "d9034cb5eac576da4b2799c85f8067886f0af119a778af4c805de38309d4523a",
     "frontend/src/import-utils.js": "85601526e4b8549d00eb91bd1762dec7022eb76c7f154b67a3b39db9ff7a23ac",
     "frontend/src/import-utils.test.js": "f4921b7dbe69efadbc88a6b00048683d7df371cacb9d6dc4b78da14e4ae0ab00",
-    "frontend/src/main.jsx": "8f255fb2391e9a7b33311fcb00678d4ff7a2e3f5cd668ae38c1ce2b15b340d89",
+    "frontend/src/main.jsx": "7d8972c9ed6b55303614d94a122789eb2265b9e2299f8fcbd2dde7e4192cfc98",
     "frontend/src/styles.css": "ed7bbd36ff3bdfea2775ce4695726774b1cd1dfb948e4ead6e15205bcb3c0def",
     "frontend/vite.config.js": "a1ced69b8916f59a3f55fea6e315c0f0d841a24f337a523d1025128058352762",
     "packaging/deb/build-deb.sh": "97c3c84844bcfce44a91499667a75235a24e063151b10f4ab00074ee04f4651c",
