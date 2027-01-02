@@ -428,6 +428,26 @@ def source_health(workspace_id: int) -> list[dict]:
 
 @app.post("/api/workspaces/{workspace_id}/ingest", response_model=IngestionResult)
 def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResult:
+    lock_token = _acquire_collection_lock(workspace_id)
+    try:
+        return _ingest_workspace_locked(workspace_id, due_only, lock_token)
+    except Exception as exc:
+        execute(
+            """UPDATE ingestion_runs
+               SET finished_at = ?, errors = ?
+               WHERE id = (
+                   SELECT id FROM ingestion_runs
+                   WHERE workspace_id = ? AND finished_at IS NULL
+                   ORDER BY id DESC LIMIT 1
+               )""",
+            (_now(), f"{type(exc).__name__}: {exc}"[:500], workspace_id),
+        )
+        raise
+    finally:
+        _release_collection_lock(workspace_id, lock_token)
+
+
+def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str) -> IngestionResult:
     workspace_rows = rows("SELECT * FROM workspaces WHERE id = ?", (workspace_id,))
     if not workspace_rows:
         raise HTTPException(404, "Workspace not found")
@@ -440,7 +460,6 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
         )
     else:
         source_rows = rows("SELECT * FROM sources WHERE workspace_id = ?", (workspace_id,))
-    lock_token = _acquire_collection_lock(workspace_id)
     run_id = execute("INSERT INTO ingestion_runs(workspace_id) VALUES (?)", (workspace_id,))
     inserted = 0
     fetched = 0
@@ -594,7 +613,6 @@ def ingest_workspace(workspace_id: int, due_only: bool = False) -> IngestionResu
         """,
         (_now(), len(source_rows), fetched, inserted, "\n".join(errors), run_id),
     )
-    _release_collection_lock(workspace_id, lock_token)
     return IngestionResult(
         run_id=run_id,
         sources=len(source_rows),
