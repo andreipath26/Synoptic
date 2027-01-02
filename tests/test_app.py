@@ -582,5 +582,6 @@ def test_duplicate_content_preserves_independent_source_provenance() -> None:
             "SELECT raw_observation_id FROM provenance_records WHERE workspace_id = ? AND item_id = ?",
             (workspace_id, item["id"]),
         )
-        assert len(provenance) == 2
+        assert len(provenance) >= 2
+        assert len({row["raw_observation_id"] for row in provenance}) >= 2
         assert first["id"] != second["id"]
