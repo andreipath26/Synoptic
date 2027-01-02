@@ -348,6 +348,62 @@ def test_scheduler_jobs_health_history_and_manual_retry_are_persistent() -> None
         assert history.json()[0]["status"] == "success"
 
 
+def test_source_staleness_contract_reports_never_collected_and_fresh_states() -> None:
+    from app.db import connect
+
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Staleness"}).json()
+        source = client.post(
+            f"/api/workspaces/{workspace['id']}/sources",
+            json={"name": "Stale feed", "url": "https://example.test/stale", "refresh_interval_minutes": 60},
+        ).json()
+        never = client.get(f"/api/workspaces/{workspace['id']}/sources/{source['id']}/staleness")
+        assert never.status_code == 200
+        assert never.json()["stale"] is True
+        assert never.json()["reason"] == "never_collected"
+        with connect() as db:
+            db.execute(
+                "INSERT INTO raw_observations(workspace_id, source_id, payload, content_hash, collected_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)",
+                (workspace["id"], source["id"], "{}", "fresh-hash"),
+            )
+            db.execute(
+                "UPDATE sources SET last_success_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (source["id"],),
+            )
+        fresh = client.get(f"/api/workspaces/{workspace['id']}/sources/{source['id']}/staleness")
+        assert fresh.json()["stale"] is False
+        assert fresh.json()["reason"] == "fresh"
+
+
+def test_ingestion_records_source_content_change_history() -> None:
+    import json
+
+    with TestClient(app) as client:
+        workspace = client.post("/api/workspaces", json={"name": "Source changes"}).json()
+        source = client.post(
+            f"/api/workspaces/{workspace['id']}/sources",
+            json={"name": "Changing feed", "url": "https://example.test/changing"},
+        ).json()
+        first = type(
+            "Result",
+            (),
+            {"items": [FeedItem("First", "https://example.test/first", "Initial", None, "item-first")], "etag": None, "last_modified": None, "raw_payload": "payload-one"},
+        )()
+        second = type(
+            "Result",
+            (),
+            {"items": [FeedItem("Second", "https://example.test/second", "Updated", None, "item-second")], "etag": None, "last_modified": None, "raw_payload": "payload-two"},
+        )()
+        with patch("app.main.collect_source", return_value=first):
+            assert client.post(f"/api/workspaces/{workspace['id']}/ingest").status_code == 200
+        with patch("app.main.collect_source", return_value=second):
+            assert client.post(f"/api/workspaces/{workspace['id']}/ingest").status_code == 200
+        history = client.get(f"/api/workspaces/{workspace['id']}/sources/{source['id']}/history").json()
+        changed = next(row for row in history if row["event_type"] == "content_changed")
+        assert json.loads(changed["details"])["previous_content_hash"]
+        assert changed["content_hash"]
+
+
 def test_deterministic_analysis_builds_clusters_entities_relationships_and_timeline() -> None:
     with TestClient(app) as client:
         workspace = client.post("/api/workspaces", json={"name": "Analysis"}).json()

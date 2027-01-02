@@ -219,3 +219,14 @@ run 208 passed the browser, accessibility, offline/PWA, API, archive,
 Debian-package, Docker, and backend qualification steps. This six-point batch
 is CLOSED. G0 remains OPEN only for separate Phase 0 ledger items outside this
 batch; Phase 1 remains locked.
+
+### Source history and staleness slice
+
+Successful ingestion now compares raw-observation hashes and records a
+`content_changed` source-history event containing the previous hash, current
+hash, and fetched-item count. The new source staleness endpoint reports
+never-collected, fresh, refresh-due, and unparseable-timestamp states from the
+configured refresh interval and latest successful collection. Regression
+coverage verifies both contracts; the local suite is now 121 passed. This
+backend slice is complete. Broader source-diff presentation and staleness UI
+remain separate work.

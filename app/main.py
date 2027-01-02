@@ -610,6 +610,10 @@ def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str)
         fetched += len(source_items)
         raw_hash = __import__("hashlib").sha256(raw_payload.encode("utf-8")).hexdigest()
         with connect() as db:
+            previous_raw = db.execute(
+                "SELECT content_hash FROM raw_observations WHERE source_id = ? ORDER BY id DESC LIMIT 1",
+                (source["id"],),
+            ).fetchone()
             db.execute(
                 """INSERT INTO source_health_events
                    (workspace_id, source_id, ingestion_run_id, status, checked_at, latency_ms, items_fetched, error)
@@ -629,6 +633,26 @@ def _ingest_workspace_locked(workspace_id: int, due_only: bool, lock_token: str)
                     "SELECT id FROM raw_observations WHERE source_id = ? AND content_hash = ?",
                     (source["id"], raw_hash),
                 ).fetchone()[0]
+            if previous_raw and previous_raw[0] != raw_hash:
+                db.execute(
+                    """INSERT INTO source_history
+                       (workspace_id, source_id, event_type, previous_url, content_hash, details)
+                       VALUES (?, ?, 'content_changed', ?, ?, ?)""",
+                    (
+                        workspace_id,
+                        source["id"],
+                        source["url"],
+                        raw_hash,
+                        json.dumps(
+                            {
+                                "previous_content_hash": previous_raw[0],
+                                "current_content_hash": raw_hash,
+                                "items_fetched": len(source_items),
+                            },
+                            sort_keys=True,
+                        ),
+                    ),
+                )
             if etag is not None or last_modified is not None:
                 db.execute(
                     "UPDATE sources SET etag = ?, last_modified = ? WHERE id = ?",
@@ -779,6 +803,42 @@ def source_history(workspace_id: int, source_id: int, limit: int = Query(100, ge
         "SELECT * FROM source_history WHERE workspace_id = ? AND source_id = ? ORDER BY occurred_at DESC, id DESC LIMIT ?",
         (workspace_id, source_id, limit),
     )]
+
+
+@app.get("/api/workspaces/{workspace_id}/sources/{source_id}/staleness")
+def source_staleness(workspace_id: int, source_id: int) -> dict:
+    source_rows = rows(
+        "SELECT * FROM sources WHERE id = ? AND workspace_id = ?",
+        (source_id, workspace_id),
+    )
+    if not source_rows:
+        raise HTTPException(404, "Source not found")
+    source = source_rows[0]
+    latest = rows(
+        """SELECT content_hash, collected_at FROM raw_observations
+           WHERE source_id = ? ORDER BY id DESC LIMIT 1""",
+        (source_id,),
+    )
+    last_success = source["last_success_at"] or (latest[0]["collected_at"] if latest else None)
+    if not last_success:
+        return {"source_id": source_id, "stale": True, "reason": "never_collected", "age_seconds": None, "refresh_interval_seconds": source["refresh_interval_minutes"] * 60}
+    try:
+        collected = datetime.fromisoformat(str(last_success).replace("Z", "+00:00"))
+        if collected.tzinfo is None:
+            collected = collected.replace(tzinfo=timezone.utc)
+        age_seconds = max(0, int((datetime.now(timezone.utc) - collected).total_seconds()))
+    except ValueError:
+        age_seconds = None
+    refresh_interval_seconds = source["refresh_interval_minutes"] * 60
+    return {
+        "source_id": source_id,
+        "stale": age_seconds is None or age_seconds > refresh_interval_seconds,
+        "reason": "unparseable_timestamp" if age_seconds is None else ("refresh_due" if age_seconds > refresh_interval_seconds else "fresh"),
+        "age_seconds": age_seconds,
+        "refresh_interval_seconds": refresh_interval_seconds,
+        "last_success_at": last_success,
+        "content_hash": latest[0]["content_hash"] if latest else None,
+    }
 
 
 @app.post("/api/workspaces/{workspace_id}/sources/{source_id}/retry", response_model=IngestionResult)
