@@ -190,3 +190,10 @@ the current local qualification evidence is:
   qualification work.
 
 G0 remains OPEN. This evidence does not authorize Phase 1.
+
+### Qualification update
+
+GitHub Actions run 184 passed after the Debian packaging scripts' executable
+modes were restored. This closes the current post-merge Debian/Docker
+qualification failure, but it does not close G0; the remaining Phase 0 work and
+archive/hash refresh are still required.
